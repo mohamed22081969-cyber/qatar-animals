@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>كائنات من قطر</title>
+
+<script>
+"use strict";
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║  إعدادات سهلة التعديل: غيّر القيمة، احفظ الملف، ثم حدّث       ║
+   ║  الصفحة في المتصفح (F5) لترى النتيجة.                         ║
+   ╚══════════════════════════════════════════════════════════════╝ */
+const SETTINGS = {
+  questions: 10,          // عدد الأسئلة في الجولة (من 1 إلى 43 ، وهو عدد الكائنات في القائمة)
+  /* المستويات بالترتيب:
+     choices: عدد الخيارات من 2 إلى 4 ، و 0 يعني بدون خيارات (يكتب اللاعب الاسم)
+     tries: عدد المحاولات في كل سؤال
+     classify: true تعني أن السؤال عن تصنيف الكائن لا عن اسمه */
+  levels: [
+    { name: "المستوى الأول",  choices: 3, tries: 2 },
+    { name: "المستوى الثاني", choices: 4, tries: 1 },
+    { name: "المستوى الثالث", choices: 0, tries: 2 },
+    { name: "المستوى الرابع", choices: 4, tries: 2, classify: true },
+  ],
+  pass: 6,                // عدد النجوم المطلوب لفتح المستوى التالي
+  allOpen: false,         // اكتب true لتكون كل المستويات مفتوحة من البداية
+  cardPairs: 6,           // لعبة الكروت: عدد الأزواج (صورة + اسم) من 2 إلى 10
+  cardPeek: 3,            // لعبة الكروت: كم ثانية تظهر الكروت مكشوفة في البداية (0 = لا تظهر)
+  volume: 0.5,            // مستوى الصوت من 0 إلى 1
+  logo: "logo.svg",       // ملف الشعار أعلى اللعبة (بجانب هذا الملف). إن لم يوجد الملف يختفي الشريط
+  logoName: "وزارة البيئة والتغير المناخي",   // وصف الشعار لقارئات الشاشة
+  platform: "التعرف على منصة التنوع البيولوجي",   // السطر الأول بجانب الشعار
+  department: "إدارة تنمية الحياة الفطرية",              // السطر الثاني بجانب الشعار
+  platformLink: "https://biodiversity.mecc.gov.qa/ar",       // رابط المنصة الذي يفتحه النص (اتركه فارغًا "" ليبقى نصًا فقط)
+};
+
+/* قائمة الكائنات. يمكنك تعديل الاسم أو المعلومة بين علامتي التنصيص.
+   لاستخدام صورة حقيقية بدل الرسم: ضع الصورة في مجلد اسمه photos بجانب هذا الملف،
+   ثم اكتب مكانها في photo ، مثل:  photo: "photos/oryx.jpg"
+   also: أسماء أخرى تُقبل عندما يكتب اللاعب الاسم بنفسه في المستوى بدون خيارات.
+   type: التصنيف (من قائمة TYPES تحت) ، و why: شرح يظهر بعد الإجابة في مستوى التصنيف.
+   group: نوع البيئة (land بر ، sea بحر ، bird طيور ، plant نباتات) ومنه تُختار الأسماء الخاطئة. */
+const ANIMALS = [
+  { id: "oryx",     group: "land", name: "المها العربي",        photo: "", also: ["المها", "الوضيحي"], fact: "المها هو الحيوان الوطني لقطر. لونه الأبيض يعكس حرارة الشمس.",
+    type: "mammal", why: "جسمه مغطى بالشعر، والأم ترضع صغيرها الحليب." },
+  { id: "camel",    group: "land", name: "الجمل العربي",        photo: "", also: ["الجمل", "البعير", "الناقة", "الإبل"], fact: "يخزّن الجمل الدهون في سنامه، لا الماء، ويستخدمها عندما يقل الطعام.",
+    type: "mammal", why: "جسمه مغطى بالوبر، والناقة ترضع صغيرها الحليب." },
+  { id: "dhub",     group: "land", name: "الضب",               photo: "", also: [], fact: "يأكل الضب النباتات غالبًا، ويدافع عن نفسه بذيله المليء بالأشواك.",
+    type: "reptile", why: "جلده مغطى بالحراشف، ويدفئ جسمه بحرارة الشمس، ويضع البيض." },
+  { id: "hedgehog", group: "land", name: "القنفذ الصحراوي",     photo: "", also: ["القنفذ"], fact: "عندما يخاف القنفذ يلتف على نفسه فيصير كرة من الأشواك.",
+    type: "mammal", why: "أشواكه شعر قاسٍ، والأم ترضع صغارها الحليب." },
+  { id: "jerboa",   group: "land", name: "الجربوع",            photo: "", also: ["اليربوع"], fact: "يقفز الجربوع على ساقيه الخلفيتين، وينشط ليلًا هربًا من حر النهار.",
+    type: "mammal", why: "جسمه مغطى بالفرو، والأم ترضع صغارها، وهو من القوارض." },
+  { id: "falcon",   group: "bird", name: "الصقر",              photo: "", also: ["الصقر الحر", "الشاهين"], fact: "تربية الصقور والصيد بها تراث قطري قديم، وبصر الصقر حاد جدًا.",
+    type: "bird", why: "له ريش وجناحان ومنقار، ويضع البيض." },
+  { id: "flamingo", group: "bird", name: "الفلامنجو (النحام)",   photo: "", also: ["الفلامنغو", "الفلامينجو", "الفلامينغو"], fact: "يزور سواحل قطر في الشتاء، ولونه الوردي يأتي من الطعام الذي يأكله.",
+    type: "bird", why: "له ريش وجناحان ومنقار، ويضع البيض." },
+  { id: "dugong",   group: "sea",  name: "الأطوم (بقر البحر)",   photo: "", also: ["بقرة البحر", "الدوغونغ", "عروس البحر"], fact: "يأكل الأطوم الأعشاب البحرية، ويصعد إلى سطح الماء ليتنفس الهواء.",
+    type: "mammal", why: "يعيش في البحر، لكنه يتنفس الهواء بالرئتين، والأم ترضع صغيرها الحليب." },
+  { id: "whale",    group: "sea",  name: "قرش الحوت",          photo: "", also: ["القرش الحوت", "القرش الحوتي", "حوت القرش"], fact: "هو أكبر سمكة في العالم، ومع ذلك يتغذى على كائنات صغيرة جدًا. يتجمع صيفًا في مياه قطر.",
+    type: "fish", why: "اسمه يشبه الحوت، لكنه سمكة تتنفس بالخياشيم." },
+  { id: "turtle",   group: "sea",  name: "سلحفاة منقار الصقر",   photo: "", also: ["السلحفاة", "سلحفاة البحر", "السلحفاة البحرية"], fact: "تضع بيضها على شواطئ شمال قطر، مثل شاطئ فويرط.",
+    type: "reptile", why: "لها درع وحراشف، وتتنفس الهواء بالرئتين، وتضع بيضها على الشاطئ." },
+  { id: "hamour",   group: "sea",  name: "الهامور",            photo: "", also: ["سمك الهامور", "سمكة الهامور"], fact: "الهامور من أشهر أسماك الخليج، ويعيش قرب الصخور والشعاب المرجانية.",
+    type: "fish", why: "يتنفس بالخياشيم، وله زعانف وقشور." },
+  { id: "oyster",   group: "sea",  name: "محار اللؤلؤ",         photo: "", also: ["المحار", "المحارة", "محارة اللؤلؤ"], fact: "كان الغوص بحثًا عن اللؤلؤ من أهم أعمال أهل قطر قبل اكتشاف النفط.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من الرخويات. جسمه طري بلا عظام، وتحميه صدفة صلبة." },
+  { id: "gazelle", group: "land", name: "غزال الريم", photo: "", also: ["الغزال", "الريم", "ظبي الريم"], fact: "غزال الريم رملي اللون أبيض البطن، ويحصل على جزء كبير من الماء من النباتات التي يأكلها.",
+    type: "mammal", why: "جسمه مغطى بالشعر، والأم ترضع صغيرها الحليب." },
+  { id: "fox", group: "land", name: "الثعلب", photo: "", also: ["الثعلب الأحمر", "ثعلب الصحراء", "الحصني", "أبو الحصين"], fact: "تساعد الأذنان الكبيرتان الثعلب على سماع فريسته في الليل.",
+    type: "mammal", why: "جسمه مغطى بالفرو، والأم ترضع صغارها الحليب." },
+  { id: "hare", group: "land", name: "الأرنب البري", photo: "", also: ["الأرنب", "أرنب الصحراء"], fact: "يختبئ الأرنب البري بين الشجيرات في النهار، ويعتمد على سرعته للهرب.",
+    type: "mammal", why: "جسمه مغطى بالفرو، والأم ترضع صغارها الحليب." },
+  { id: "houbara", group: "bird", name: "الحبارى", photo: "", also: ["طائر الحبارى", "الحباري"], fact: "الحبارى طائر صحراوي يمشي كثيرًا على الأرض، ويختفي بين الرمال بلون ريشه.",
+    type: "bird", why: "له ريش وجناحان ومنقار، ويضع البيض على الأرض." },
+  { id: "hoopoe", group: "bird", name: "الهدهد", photo: "", also: ["طائر الهدهد"], fact: "للهدهد تاج من الريش يفتحه ويغلقه، ويبحث بمنقاره الطويل عن الحشرات في التراب.",
+    type: "bird", why: "له ريش وجناحان ومنقار، ويضع البيض." },
+  { id: "dolphin", group: "sea", name: "الدلفين", photo: "", also: ["الدولفين", "الدخس"], fact: "الدلفين من الثدييات لا الأسماك، ويتنفس الهواء من فتحة أعلى رأسه.",
+    type: "mammal", why: "يشبه السمكة، لكنه يتنفس الهواء بالرئتين، والأم ترضع صغيرها الحليب." },
+  { id: "crab", group: "sea", name: "القبقب (السلطعون)", photo: "", also: ["السرطان", "سرطان البحر", "الكابوريا", "القبقوب"], fact: "للقبقب عشر أرجل، والرجلان الخلفيتان مثل المجداف تساعدانه على السباحة.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من القشريات. له قشرة صلبة وأرجل ذات مفاصل، مثل الروبيان." },
+  { id: "starfish", group: "sea", name: "نجم البحر", photo: "", also: ["نجمة البحر"], fact: "ليس لنجم البحر دماغ، ويمكنه أن ينمّي ذراعًا جديدة بدل التي يفقدها.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من شوكيات الجلد. ليس سمكة ولا عظام له، وعلى جلده أشواك صغيرة، وهو قريب من قنفذ البحر." },
+  { id: "viper", group: "land", name: "الأفعى المقرنة", photo: "", also: ["الأفعى", "الحية", "الثعبان", "الأفعى القرناء", "أم جنيب"], fact: "تدفن الأفعى المقرنة جسمها في الرمل فلا يظهر إلا رأسها. هي سامة، فلا تقترب منها.",
+    type: "reptile", why: "جلدها مغطى بالحراشف، وتدفئ جسمها بحرارة الشمس، وتتنفس بالرئة." },
+  { id: "scorpion", group: "land", name: "العقرب", photo: "", also: ["العقرب الأصفر"], fact: "ينشط العقرب ليلًا، ويحمل سمه في طرف ذيله. لا تلمسه أبدًا.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من العنكبوتيات. له ثماني أرجل مثل العنكبوت، وليس له قرون استشعار." },
+  { id: "locust", group: "land", name: "الجرادة", photo: "", also: ["الجراد", "الجراد الصحراوي"], fact: "تقفز الجرادة بساقيها الخلفيتين القويتين، وقد تطير أسرابها مسافات طويلة.",
+    type: "invertebrate", why: "ليس لها عمود فقري، وهي من الحشرات. لها ست أرجل وقرنا استشعار وأجنحة." },
+  { id: "owl", group: "bird", name: "البومة", photo: "", also: ["البوم"], fact: "تصيد البومة في الليل، وتستطيع أن تدير رأسها كثيرًا إلى الخلف.",
+    type: "bird", why: "لها ريش وجناحان ومنقار، وتضع البيض." },
+  { id: "gull", group: "bird", name: "النورس", photo: "", also: ["طائر النورس"], fact: "يعيش النورس قرب البحر، وتراه كثيرًا على كورنيش الدوحة في الشتاء.",
+    type: "bird", why: "له ريش وجناحان ومنقار، ويضع البيض." },
+  { id: "cormorant", group: "bird", name: "اللوه (الغاق)", photo: "", also: ["اللوهة", "الغاقة", "الغاق السقطري", "غراب البحر"], fact: "يغوص اللوه في البحر ليصيد السمك، ثم يقف على الصخور ويفتح جناحيه ليجفا.",
+    type: "bird", why: "له ريش وجناحان ومنقار، ويضع البيض، مع أنه يغوص تحت الماء." },
+  { id: "kingfish", group: "sea", name: "الكنعد", photo: "", also: ["سمك الكنعد", "سمكة الكنعد", "الكنعد الخباط"], fact: "الكنعد سمكة سريعة طويلة الجسم، وهي من أشهر أسماك المائدة في قطر.",
+    type: "fish", why: "يتنفس بالخياشيم، وله زعانف." },
+  { id: "ray", group: "sea", name: "اللخمة (الراي)", photo: "", also: ["سمكة الراي", "الراي اللساع", "شفنين", "اللخم"], fact: "تختبئ اللخمة تحت الرمل في قاع البحر، ولبعض أنواعها شوكة سامة في الذيل.",
+    type: "fish", why: "شكلها مسطح، لكنها سمكة تتنفس بالخياشيم، وهي قريبة من أسماك القرش." },
+  { id: "shrimp", group: "sea", name: "الروبيان", photo: "", also: ["الربيان", "الجمبري", "القريدس"], fact: "يسبح الروبيان إلى الخلف بسرعة عندما يخاف، وذلك بضربة من ذيله.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من القشريات. له قشرة صلبة وأرجل ذات مفاصل، مثل القبقب." },
+  { id: "octopus", group: "sea", name: "الأخطبوط", photo: "", also: ["اخطبوط"], fact: "للأخطبوط ثماني أذرع وثلاثة قلوب، ويغيّر لونه ليختبئ.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من الرخويات. جسمه طري بلا عظام، وهو قريب من المحار مع أنه بلا صدفة." },
+  { id: "urchin", group: "sea", name: "قنفذ البحر", photo: "", also: ["قنافذ البحر"], fact: "يمشي قنفذ البحر ببطء على القاع ويأكل الطحالب، وتحميه أشواكه الطويلة.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من شوكيات الجلد. على جسمه أشواك ولا عظام له، وهو قريب من نجم البحر لا من القنفذ البري." },
+  { id: "jelly", group: "sea", name: "قنديل البحر", photo: "", also: ["القنديل", "قناديل البحر", "الدول"], fact: "جسم قنديل البحر معظمه ماء، وقد تلسع خيوطه، فلا تلمسه.",
+    type: "invertebrate", why: "ليس له عمود فقري، وهو من اللاسعات. له خيوط فيها خلايا لاسعة، وليس له عظام ولا دماغ." },
+
+  { id: "frog", group: "land", name: "الضفدع", photo: "", also: ["ضفدع أفريقي شائع", "الضفدعة", "الضفادع", "العلجوم"], fact: "ينشط الضفدع في الليل ويأكل الحشرات، ويلتقطها بلسانه اللزج.",
+    type: "amphibian", why: "يبدأ حياته في الماء شرغوفًا يتنفس بالخياشيم، ثم يكبر ويعيش على البر ويتنفس بالرئة والجلد." },
+
+  // النباتات
+  { id: "palm", group: "plant", name: "النخلة", photo: "", also: ["نخلة التمر", "النخيل", "النخل", "شجرة النخيل"], fact: "النخلة جزء من تراث قطر، وثمارها الرطب والتمر، ويُصنع من سعفها السلال والحصير.",
+    type: "plant", why: "من الفصيلة النخلية (Arecaceae). لها جذع واحد غير متفرع وأوراق كبيرة هي السعف." },
+  { id: "sidr", group: "plant", name: "السدر", photo: "", also: ["السدرة", "شجرة السدر", "النبق", "الكنار", "العرين"], fact: "ثمار السدر اسمها النبق أو الكنار، ويجتمع الناس تحت ظل السدرة منذ القدم.",
+    type: "plant", why: "من الفصيلة النبقية (Rhamnaceae). سُميت الفصيلة باسم النبق، وهو ثمر السدر." },
+  { id: "samr", group: "plant", name: "السمر", photo: "", also: ["السمرة", "شجرة السمر", "الأكاسيا"], fact: "تاج السمر يشبه المظلة، وجذوره العميقة تصل إلى الماء البعيد تحت الأرض.",
+    type: "plant", why: "من الفصيلة البقولية (Fabaceae). ثماره قرون فيها بذور، مثل الفول والبازلاء." },
+  { id: "mangrove", group: "plant", name: "القرم (المانغروف)", photo: "", also: ["شجر القرم", "أشجار القرم", "المنغروف", "المانجروف", "الشورى"], fact: "ينمو القرم في ماء البحر المالح، ومن أشهر أماكنه في قطر الذخيرة. وتختبئ بين جذوره صغار الأسماك.",
+    type: "plant", why: "من الفصيلة الأقنثية (Acanthaceae). أزهاره صغيرة، ويعيش في الماء المالح." },
+  { id: "awsaj", group: "plant", name: "العوسج", photo: "", also: ["العوسجة", "شجيرة العوسج"], fact: "للعوسج أشواك حادة وثمار حمراء صغيرة تأكلها الطيور.",
+    type: "plant", why: "من الفصيلة الباذنجانية (Solanaceae). هو قريب للباذنجان والطماطم." },
+  { id: "qataf", group: "plant", name: "القطف", photo: "", also: ["زهرة القطف", "القطفة"], fact: "القطف هو الزهرة الوطنية لقطر، وينمو في الأراضي المالحة قرب الساحل.",
+    type: "plant", why: "من الفصيلة الرصاصية (Plumbaginaceae). أزهاره صغيرة متجمعة، ويتخلص من الملح عن طريق أوراقه." },
+  { id: "hanzal", group: "plant", name: "الحنظل (الشري)", photo: "", also: ["الحنظلة"], fact: "ثمرة الحنظل تشبه بطيخة صغيرة، لكنها شديدة المرارة وقد تضر من يأكلها.",
+    type: "plant", why: "من الفصيلة القرعية (Cucurbitaceae). هو قريب للبطيخ والقرع والخيار." },
+  { id: "tarthuth", group: "plant", name: "الطرثوث", photo: "", also: ["الطرثوثة", "الطراثيث"], fact: "يخرج الطرثوث من الرمل بعد المطر، وليس له أوراق خضراء، فيأخذ غذاءه من جذور نباتات أخرى.",
+    type: "plant", why: "من الفصيلة الطرثوثية (Cynomoriaceae). سُميت الفصيلة باسم الطرثوث نفسه." },
+  { id: "thumam", group: "plant", name: "الثمام", photo: "", also: ["عشب الثمام", "الثمامة"], fact: "تثبّت جذور الثمام رمال الصحراء، وتأكله الإبل والأغنام.",
+    type: "plant", why: "من الفصيلة النجيلية (Poaceae). هو قريب للقمح والشعير والأرز." },
+  { id: "seagrass", group: "plant", name: "عشب البحر", photo: "", also: ["الأعشاب البحرية", "أعشاب البحر", "حشيش البحر", "العشب البحري", "الحشيش البحري"], fact: "ينمو عشب البحر في المياه قليلة العمق، وهو الطعام المفضل للأطوم وبعض السلاحف.",
+    type: "plant", why: "من الفصيلة السيمودوسية (Cymodoceaceae). نباتات زهرية تعيش مغمورة في ماء البحر، وليست من الطحالب." },
+];
+
+// التصنيفات التي تظهر كخيارات في مستوى التصنيف
+const TYPES = {        // المجموعات الرئيسية كما في منصة التنوع البيولوجي
+  mammal: "الثدييات", bird: "الطيور", reptile: "الزواحف", amphibian: "البرمائيات",
+  fish: "الأسماك", invertebrate: "اللافقاريات", plant: "النباتات",
+};
+
+// أسماء إضافية تظهر كخيارات خاطئة فقط
+const EXTRA_NAMES = {
+  land: ["الحصان", "الماعز", "النمر"],
+  bird: ["النسر", "الحمامة", "البلبل"],
+  sea:  ["الحبار", "حصان البحر", "الحوت الأحدب"],
+  plant: ["الزيتون", "دوار الشمس", "الورد"],
+};
+/* ═════════ نهاية الإعدادات. ما بعد هذا السطر هو كود اللعبة ═════════ */
+</script>
+
+<style>
+  :root { --bar: 0px; --ink: #2b1a20; --maroon: #8a1538; --paper: #ffffff; --good: #14734a; --bad: #b3341f;
+    --edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { overflow: hidden; background: #f0b775; color: var(--ink); -webkit-tap-highlight-color: transparent;
+    font-family: "Dubai", "Segoe UI", "SF Arabic", "Noto Sans Arabic", Tahoma, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 4px solid #1c6fd1; outline-offset: 3px; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; }
+  /* شريط الشعار أعلى كل الشاشات */
+  #brand { position: fixed; inset-inline: 0; top: 0; z-index: 5; height: var(--bar); padding: max(8px, env(safe-area-inset-top)) var(--edge) 8px; background: #fff; display: flex; justify-content: center; align-items: center; gap: 18px; }
+  #brand img { height: 100%; min-width: 0; object-fit: contain; }
+  #platform { border-inline-start: 2px solid #d9ccd0; padding-inline-start: 18px; color: var(--maroon); line-height: 1.35; text-decoration: none; }
+  #platform b { display: block; font-size: 20px; font-weight: 800; } #platform span { font-size: 16px; font-weight: 600; color: var(--ink); }
+  #platform[href]:hover b { text-decoration: underline; } #platform:focus-visible { outline: 4px solid #1c6fd1; outline-offset: 3px; }
+  body.branded { --bar: 80px; }
+  @media (max-width: 640px) {          /* على الجوال: النص تحت الشعار */
+    body.branded { --bar: 112px; } #brand { flex-direction: column; gap: 4px; } #brand img { height: auto; flex: 1; min-height: 0; max-width: 100%; }
+    #platform { border: 0; padding: 0; text-align: center; line-height: 1.3; } #platform b { font-size: 16px; } #platform span { font-size: 14px; }
+  }
+  @media (max-height: 520px) { body.branded { --bar: 46px; } #brand { padding-block: 5px; } #platform { line-height: 1.2; } #platform b { font-size: 15px; } #platform span { font-size: 12px; } }
+  #app { position: fixed; inset: var(--bar) 0 0; display: flex; flex-direction: column; }
+
+  header { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; padding: max(12px, env(safe-area-inset-top)) var(--edge) 0; }
+  #progress { display: flex; gap: 5px; flex: 1; max-width: 460px; }
+  #progress i { flex: 1; height: 12px; border-radius: 6px; background: rgb(255 255 255 / .5); }
+  #progress i.now { background: #fff; box-shadow: 0 0 0 3px var(--maroon); }
+  #progress i.ok { background: var(--good); } #progress i.no { background: var(--bad); }
+  #stars, #moves { background: var(--paper); border-radius: 12px; padding: 5px 13px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 7px; align-items: center; }
+  .star { width: 22px; height: 22px; fill: #f2a71b; }
+  #homeBtn { margin-inline-start: auto; } #homeBtn[hidden] + .round { margin-inline-start: auto; }
+  .round { width: 46px; height: 46px; flex: none; border: 0; border-radius: 13px; background: var(--paper); display: grid; place-items: center; }
+  .round svg { width: 24px; height: 24px; fill: currentColor; stroke: currentColor; }
+
+  #stage { flex: 1; min-height: 0; position: relative; padding: 8px var(--edge); }
+  #stage > div { width: 100%; height: 100%; }
+  #stage svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  #picture { display: flex; align-items: center; justify-content: center; }
+  #stage .photo { max-width: 100%; max-height: 100%; border: 6px solid #fff; border-radius: 20px; box-shadow: 0 8px 26px rgb(40 20 10 / .3); }
+  .enter { animation: enter .45s cubic-bezier(.2, .9, .3, 1.1); }
+  .cheer { animation: cheer .6s ease-in-out; }
+  @keyframes enter { from { opacity: 0; transform: translateX(-60px); } }
+  @keyframes cheer { 30% { transform: translateY(-20px) rotate(-2deg); } 60% { transform: translateY(0) rotate(1deg); } 80% { transform: translateY(-7px); } }
+
+  #panel { background: var(--paper); border-radius: 26px 26px 0 0; padding: 18px var(--edge) max(20px, env(safe-area-inset-bottom)); }
+  #panel > div { max-width: 920px; margin: 0 auto; }
+  .top { min-height: 66px; display: flex; align-items: center; gap: 14px; }
+  #say { flex: 1; font-size: 25px; font-weight: 800; line-height: 1.35; }
+  #say small { display: block; font-size: 18px; font-weight: 500; line-height: 1.55; }
+  #say.good b { color: var(--good); } #say.bad b { color: var(--bad); }
+  #nextBtn { flex: none; }
+  .main-btn { min-height: 56px; border: 0; border-radius: 15px; padding: 0 30px; background: var(--maroon); color: #fff; font-size: 21px; font-weight: 800; }
+  .main-btn:hover { background: #a51c47; } .main-btn:active { transform: translateY(2px); }
+  #choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  #choices button { position: relative; min-height: 76px; padding: 8px 44px; border: 3px solid #d9ccd0; border-radius: 17px; background: #fff; font-size: 22px; font-weight: 700; line-height: 1.3; }
+  #choices button:hover:enabled { border-color: var(--maroon); background: #fdf3f6; }
+  #choices button:disabled { cursor: default; color: #6d5d62; }
+  #choices .mark { position: absolute; inset-inline-start: 13px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 8px; background: #f0e7ea; font: 700 16px/26px "Segoe UI", sans-serif; }
+  #choices button.ok { background: var(--good); border-color: var(--good); color: #fff; }
+  #choices button.no { background: #fbeae6; border-color: var(--bad); color: var(--bad); }
+  #choices .ok .mark { background: #fff; color: var(--good); } #choices .no .mark { background: var(--bad); color: #fff; }
+
+  #choices[data-n="4"] { grid-template-columns: repeat(4, 1fr); } #choices[data-n="2"] { grid-template-columns: 1fr 1fr; }
+  #choices[data-n="4"] button { padding-inline: 44px 10px; font-size: 20px; }
+  .second-btn { min-height: 56px; border: 3px solid #d9ccd0; border-radius: 15px; padding: 0 24px; background: #fff; font-size: 19px; font-weight: 700; }
+  .second-btn:hover { border-color: var(--maroon); }
+  #typing { display: flex; gap: 12px; margin-top: 12px; }
+  #answer { flex: 1; min-width: 0; min-height: 64px; padding: 0 18px; border: 3px solid #a8959b; border-radius: 17px; background: #fff; color: var(--ink); font: 700 23px "Dubai", "Segoe UI", "SF Arabic", "Noto Sans Arabic", Tahoma, sans-serif; }
+  #answer:focus { outline: 0; border-color: var(--maroon); } #answer::placeholder { color: #75666b; font-weight: 500; }
+  #typing .main-btn, #typing .second-btn { min-height: 64px; }
+
+  #startScreen > div:first-child { width: min(900px, 100%); }
+  #levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  #levels button { min-height: 104px; padding: 10px; border: 0; border-radius: 18px; background: var(--maroon); color: #fff; line-height: 1.4; }
+  #levels button:hover:enabled { background: #a51c47; } #levels b { display: block; font-size: 22px; } #levels span { display: block; font-size: 16px; }
+  #levels button:disabled { cursor: default; background: #fff; color: #6d5d62; }
+  #overBtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; } #overBtns .second-btn { min-height: 64px; }
+  #overBtns .main-btn:not([hidden]) ~ .main-btn { background: #fff; color: var(--maroon); box-shadow: inset 0 0 0 3px var(--maroon); }
+  .screen { position: fixed; inset: var(--bar) 0 0; z-index: 3; overflow-y: auto; display: flex; padding: 70px 20px 30px; }
+  .screen > div { margin: auto; width: min(620px, 100%); text-align: center; }
+  h1 { font-size: clamp(48px, 13vmin, 96px); font-weight: 800; line-height: 1.15; color: var(--maroon); }
+  h2 { font-size: clamp(34px, 8vmin, 52px); font-weight: 800; line-height: 1.25; color: var(--maroon); }
+  .lead { font-size: 21px; line-height: 1.6; margin: 6px 0 22px; }
+  .screen .main-btn { min-width: 240px; min-height: 64px; font-size: 24px; }
+  #startScreen > div:first-child { position: relative; z-index: 1; margin-bottom: max(190px, 28vh); }
+  #parade { position: fixed; inset-inline: 0; bottom: 3vh; height: 36vh; display: flex; justify-content: center; align-items: flex-end; gap: 1vw; pointer-events: none; }
+  #parade svg { height: 100%; width: auto; min-width: 0; flex: 0 1 auto; }
+  #cardsBtn { width: 100%; margin-top: 12px; background: #fff; color: var(--maroon); } #cardsBtn:hover { background: #fdf3f6; }
+  #cardsBtn b { font-weight: 800; } #cardsBtn span { font-size: 16px; font-weight: 600; color: var(--ink); }
+
+  /* لعبة الكروت */
+  #cards { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 1.4fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 16px; padding: 12px var(--edge) max(16px, env(safe-area-inset-bottom)); }
+  #board { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 10px; min-height: 0; }
+  .card { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 14px; background: none; perspective: 800px; }
+  .card > span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14px; overflow: hidden; backface-visibility: hidden; transition: transform .35s; }
+  .back { background: var(--maroon); border: 4px solid #fff; } .back svg { width: 38%; max-height: 50%; fill: #fff; opacity: .85; }
+  .card:hover:enabled .back { background: #a51c47; }
+  .front { background: #fff; transform: rotateY(180deg); padding: 6px; font-size: clamp(15px, 1.7vw, 22px); font-weight: 800; line-height: 1.3; text-align: center; color: var(--ink); }
+  .front.pic { background: #d9eef4; } .front svg, .front img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .card.up .front { transform: none; } .card.up .back { transform: rotateY(-180deg); } .card.gone { visibility: hidden; } .card:disabled { cursor: default; }
+  #shelves { min-height: 0; overflow-y: auto; align-content: start; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 10px; padding: 14px; border-radius: 20px; background: #fff; }
+  #shelves p { grid-column: 1 / -1; min-height: 50px; font-size: 17px; font-weight: 600; line-height: 1.5; }
+  .shelf { min-height: 124px; padding: 8px 10px; border: 2px solid #d9ccd0; border-radius: 14px; } .shelf h3 { font-size: 18px; line-height: 1.4; color: var(--maroon); }
+  .shelf div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .kept { width: 76px; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; font-style: normal; } .kept i { display: block; height: 52px; padding: 3px; border-radius: 10px; background: #d9eef4; }
+  .kept svg, .kept img { width: 100%; height: 100%; object-fit: contain; } .kept.wait { visibility: hidden; }
+  #pair { position: absolute; z-index: 2; width: 230px; height: 230px; padding: 12px; display: flex; flex-direction: column; border: 5px solid var(--good); border-radius: 22px; background: #fff; text-align: center; font-size: 21px; font-weight: 800; line-height: 1.35; pointer-events: none; }
+  #pair i { flex: 1; min-height: 0; border-radius: 12px; background: #d9eef4; padding: 6px; } #pair svg, #pair img { width: 100%; height: 100%; object-fit: contain; } #pair small { display: block; font-size: 16px; color: var(--good); }
+  #cardsEnd { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; justify-self: center; padding: 24px; border-radius: 24px; background: #fff; text-align: center; font-size: 19px; line-height: 1.6; } #cardsEnd .main-btn { min-height: 60px; margin-top: 14px; }
+  #cardsEnd .second-btn { min-height: 60px; }
+  #overScreen { background: #fff; }
+  #review { list-style: none; padding: 0; margin: 0 0 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  #review li { border-radius: 15px; overflow: hidden; background: #e7f3ec; font-size: 15px; font-weight: 700; line-height: 1.3; padding-bottom: 8px; }
+  #review li.no { background: #fbeae6; }
+  #review div { height: 84px; padding: 8px; } #review svg { width: 100%; height: 100%; }
+  #review div:has(.photo) { padding: 0; margin-bottom: 6px; } #review .photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #review span { display: block; font-size: 13px; font-weight: 600; color: var(--good); } #review .no span { color: var(--bad); }
+
+  @media (max-width: 640px) {
+    #choices { grid-template-columns: 1fr; gap: 9px; } #choices button { min-height: 58px; font-size: 20px; }
+    #say { font-size: 21px; } #say small { font-size: 16px; } .top { min-height: 92px; } #nextBtn { padding: 0 20px; font-size: 19px; }
+    #panel { padding-top: 10px; }
+    #choices[data-n="4"], #choices[data-n="2"] { grid-template-columns: 1fr 1fr; } #choices[data-n="4"] button { min-height: 76px; font-size: 17px; padding-inline: 40px 6px; } #choices[data-n="4"] .mark { inset-inline-start: 9px; }
+    #typing { flex-wrap: wrap; gap: 9px; } #answer { flex: 1 1 100%; } #typing .main-btn { flex: 2; min-height: 56px; } #typing .second-btn { flex: 1; min-height: 56px; }
+    #levels { grid-template-columns: 1fr 1fr; gap: 9px; } #levels button { min-height: 104px; padding: 6px; } #levels b { font-size: 19px; } #levels span { font-size: 15px; }
+    #startScreen > div:first-child { margin-bottom: 130px; } #cardsBtn { margin-top: 9px; min-height: 58px; font-size: 20px; }
+    #cards { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } #board { gap: 7px; } .front { font-size: 15px; padding: 3px; }
+    #shelves { padding: 10px; gap: 8px; } #shelves p { font-size: 15px; min-height: 44px; } .shelf { padding: 5px 8px; min-height: 92px; } .kept { width: 66px; } .kept i { height: 44px; }
+    #pair { width: 190px; height: 190px; font-size: 18px; } #cardsEnd { padding: 14px; font-size: 16px; }
+  }
+  /* جوال بالعرض: الصورة بجانب الخيارات */
+  @media (max-height: 520px) and (min-width: 560px) {
+    #app { display: grid; grid-template: auto 1fr / 1fr 1fr; } header { grid-column: 1 / 3; padding-bottom: 6px; }
+    #panel { border-radius: 0 0 0 0; border-start-start-radius: 0; border-start-end-radius: 24px; padding-top: 8px; overflow-y: auto; grid-column: 1; grid-row: 2; } #stage { grid-column: 2; grid-row: 2; }
+    #choices { grid-template-columns: 1fr; gap: 7px; margin-top: 6px; } #choices button { min-height: 48px; font-size: 18px; }
+    #say { font-size: 18px; } #say small { font-size: 14px; } .top { min-height: 66px; } #panel { padding-bottom: max(8px, env(safe-area-inset-bottom)); } #nextBtn { padding: 0 16px; min-height: 48px; font-size: 17px; }
+    #parade { display: none; } #startScreen > div:first-child { margin-bottom: auto; }
+    .screen { padding-top: 20px; } .lead { margin-bottom: 12px; }
+  }
+  @media (max-height: 520px) and (min-width: 560px) {
+    #choices[data-n="4"] { grid-template-columns: 1fr 1fr; } #choices[data-n="4"] button { min-height: 72px; font-size: 16px; padding-inline: 38px 6px; } #choices[data-n="4"] .mark { inset-inline-start: 7px; }
+    #typing { flex-wrap: wrap; gap: 8px; margin-top: 6px; } #answer { flex: 1 1 100%; min-height: 54px; font-size: 19px; } #typing .main-btn { flex: 2; min-height: 48px; } #typing .second-btn { flex: 1; min-height: 48px; }
+    #levels button { min-height: 84px; } #cardsBtn { min-height: 48px; margin-top: 8px; font-size: 18px; }
+    #cards { grid-column: 1 / 3; grid-row: 2; gap: 10px; padding-top: 4px; padding-bottom: 8px; } #board { gap: 6px; } .front { font-size: 14px; padding: 3px; } .back { border-width: 3px; }
+    #shelves { padding: 8px; gap: 6px; } #shelves p { font-size: 14px; min-height: 42px; } .shelf { min-height: 100px; padding: 5px 8px; } .shelf h3 { font-size: 16px; } .kept { width: 64px; } .kept i { height: 42px; }
+    #pair { width: 170px; height: 170px; font-size: 17px; } #cardsEnd { padding: 14px; font-size: 16px; }
+  }
+  @media (max-width: 640px) and (max-height: 520px) { #platform { display: none; } }   /* لوحة المفاتيح مفتوحة */
+  @media (prefers-reduced-motion: reduce) { .enter, .cheer { animation: none; } .card > span { transition: none; } }
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+
+<div id="brand" hidden><img id="logo" alt=""><a id="platform"><b></b><span></span></a></div>
+
+<div id="app">
+  <header>
+    <div id="stars" hidden><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.2 6.7 7.3.9-5.4 5 1.4 7.300L12 17.800l-6.5 3.6 1.4-7.3-5.4-5 7.3-.9z"/></svg><span id="score">0</span></div>
+    <div id="moves" hidden></div>
+    <div id="progress" hidden role="img"></div>
+    <button class="round" id="homeBtn" type="button" aria-label="المستويات" title="المستويات" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="none" d="M12 3 2.5 11.5H5V20h5v-5.5h4V20h5v-8.5h2.5z"/></svg></button>
+    <button class="round" id="muteBtn" type="button"></button>
+  </header>
+  <div id="stage"><div id="picture" role="img" aria-label="صورة الكائن"></div></div>
+  <section id="cards" hidden>
+    <div id="board"></div>
+    <div id="shelves"></div>
+    <div id="pair" hidden></div>
+  </section>
+  <section id="panel" hidden><div>
+    <div class="top"><p id="say" aria-live="polite"></p><button class="main-btn" id="nextBtn" type="button" hidden>التالي</button></div>
+    <div id="choices"></div>
+    <form id="typing" autocomplete="off" hidden>
+      <input id="answer" type="text" enterkeyhint="done" autocorrect="off" spellcheck="false" maxlength="40" aria-label="اكتب اسم الكائن" placeholder="اكتب الاسم هنا">
+      <button class="main-btn" type="submit">تحقق</button>
+      <button class="second-btn" id="skipBtn" type="button">لا أعرف</button>
+    </form>
+  </div></section>
+</div>
+
+<section id="startScreen" class="screen"><div>
+  <h1>كائنات من قطر</h1>
+  <p class="lead">انظر إلى الصورة، وتعرّف على اسم الكائن وتصنيفه.</p>
+  <div id="levels"></div>
+  <button class="main-btn" id="cardsBtn" type="button"><b>كروت الكائنات</b> <span id="cardsBest"></span></button>
+</div><div id="parade" aria-hidden="true"></div></section>
+
+<section id="overScreen" class="screen" hidden><div>
+  <h2 id="overTitle"></h2>
+  <p class="lead" id="overInfo"></p>
+  <ul id="review"></ul>
+  <div id="overBtns"><button class="main-btn" id="upBtn" type="button">المستوى التالي</button>
+  <button class="main-btn" id="againBtn" type="button">العب مرة أخرى</button>
+  <button class="second-btn" id="levelsBtn" type="button">كل المستويات</button></div>
+</div></section>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const shuffle = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const range = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+const store = {
+  get(k) { try { return localStorage.getItem("qatar-animals." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("qatar-animals." + k, v); } catch { /* تجاهل */ } },
+};
+
+/* ============ رسوم الكائنات (كل رسمة داخل إطار 400 × 320 ، والأرض عند 290) ============ */
+const grad = (id, a, b, dir = "x2='0' y2='1'") => `<linearGradient id="${id}" x1="0" y1="0" ${dir}><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const P = (d, fill, more = "") => `<path d="${d}" fill="${fill}" ${more}/>`;
+const L = (d, color, w, more = "") => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+const O = (x, y, rx, ry, fill, more = "") => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
+const eye = (x, y, r, iris = "#2a1a12") => O(x, y, r, r, iris) + O(x - r * .3, y - r * .35, r * .34, r * .34, "#fff");
+const shadow = (x, y, rx) => O(x, y, rx, 9, "rgb(60 30 10 / .22)");
+
+const ART = {
+  oryx: () => shadow(212, 291, 118) + `<defs>${grad("oa", "#ffffff", "#e6dccb")}</defs>`
+    + P("M168 196L172 240L166 288H181L188 240L194 200ZM268 190L284 236L276 288H291L300 236L296 186Z", "#5d4032")
+    + L("M306 152C328 172 328 204 320 226", "#f3ecdf", 7) + O(319, 236, 7, 16, "#2b2220")
+    + P("M112 84C120 128 128 176 152 200C190 218 262 216 292 206C318 194 322 156 304 140C276 124 214 134 178 128C156 122 146 100 142 78Z", "url(#oa)")
+    + P("M150 196L146 242L138 288H154L164 242L176 204ZM282 196L296 240L292 288H307L314 238L308 178Z", "#76513f")
+    + P("M138 280H154L155 290H135ZM166 280H181L182 290H164ZM276 280H291L292 290H274ZM292 280H307L309 290H290Z", "#201715")
+    + L("M156 202C194 217 258 216 286 207", "#d3c4ae", 4)
+    + L("M134 56C152 22 176 -8 208 -32", "#453733", 6) + L("M124 54C140 16 162 -14 192 -42", "#2b2220", 6)
+    + L("M127 46l7 3M132 36l7 3M138 26l7 4M145 16l6 4", "#6e5c55", 2)
+    + P("M146 62C158 50 172 48 180 54C176 68 160 76 146 74Z", "#f3ecdf") + P("M150 64C160 56 168 54 174 56C170 65 160 70 150 70Z", "#cdb5a3")
+    + P("M146 66C142 50 118 46 106 58C96 70 84 88 70 102C62 112 68 124 82 122C100 118 122 112 134 100C144 92 148 80 146 66Z", "#ffffff")
+    + P("M116 52C108 58 104 66 104 74L118 72L128 54Z", "#2b2220") + P("M100 76L112 78C108 94 100 106 90 116L78 106C88 98 96 88 100 76Z", "#2b2220")
+    + P("M122 78L132 76C134 90 128 104 118 110L110 106C118 98 122 88 122 78Z", "#2b2220")
+    + P("M70 102C62 112 68 124 82 122L84 112Z", "#4a3a36") + eye(119, 75, 5),
+
+  camel: () => shadow(206, 291, 128) + `<defs>${grad("ca", "#dca765", "#b67a3f")}</defs>`
+    + P("M166 190L160 234L166 288H182L184 236L196 196ZM270 186L286 232L276 288H292L304 232L300 184Z", "#9a6431")
+    + L("M314 150C328 170 328 192 322 206", "#b67a3f", 6) + O(321, 214, 6, 12, "#6b4322")
+    + P("M318 164C312 134 284 130 270 104C254 66 218 62 202 100C194 124 176 134 162 134C142 132 134 112 128 82C124 58 118 36 98 30C80 26 66 34 58 44C46 48 34 54 32 64C32 74 44 78 58 76C72 78 86 74 92 84C98 116 104 164 134 188C164 206 260 208 296 200C314 194 320 182 318 164Z", "url(#ca)")
+    + P("M202 100C218 62 254 66 270 104C250 92 224 90 202 100Z", "#8f5c2d", 'opacity=".55"') + L("M214 92q4-14 12-18M232 86q2-12 8-16M250 92q-2-10 2-16", "#7a4c24", 3)
+    + P("M138 184L132 232L138 288H154L156 234L172 196ZM288 190L302 236L294 288H310L320 234L316 176Z", "#c98f50")
+    + O(144, 236, 11, 9, "#b67a3f") + O(312, 236, 10, 9, "#b67a3f") + P("M132 282H156L158 291H130ZM160 282H184L186 291H158ZM270 282H294L296 291H268ZM288 282H312L314 291H286Z", "#6b4322")
+    + P("M108 34C110 22 118 18 124 20C126 30 120 40 112 42Z", "#b67a3f") + L("M34 66C44 70 54 68 62 64", "#6b4322", 3.5) + L("M42 54l6 2", "#4a2d16", 4)
+    + L("M74 44C80 40 88 40 92 46", "#6b4322", 4) + eye(83, 50, 5) + L("M100 88C106 130 114 158 136 176", "#a56c36", 4, 'opacity=".6"'),
+
+  falcon: () => shadow(204, 296, 60) + `<defs>${grad("fa", "#fbf1dc", "#e2c79c")}${grad("fb", "#8d6239", "#4f331d")}</defs>`
+    + P("M190 262H214V296H190Z", "#7a4c24") + P("M156 244H248L240 264H164Z", "#8a1538") + P("M156 240H248V249H156Z", "#d9a441")
+    + P("M216 196L262 288L234 292L204 214Z", "#4f331d") + L("M226 230l18-6M234 248l18-7M242 266l17-7", "#c39a68", 5)
+    + P("M196 28C160 26 142 50 146 80C136 122 142 190 184 226C204 236 224 230 236 214C262 170 258 112 240 80C238 46 222 30 196 28Z", "url(#fa)")
+    + range(26, i => { const r = Math.floor(i / 5), c = i % 5; return P(`M${156 + c * 13 + (r % 2) * 6} ${108 + r * 20}q4 9 0 14q-4-5 0-14Z`, "#8d6239"); })
+    + P("M222 92C252 104 270 154 264 206L250 262C232 244 206 204 204 150C204 122 210 102 222 92Z", "url(#fb)")
+    + L("M216 130C224 142 238 148 256 146M212 154C224 168 242 174 262 170M216 180C228 192 244 198 262 194M226 204C236 214 246 218 258 216", "#c39a68", 3.5)
+    + P("M196 28C166 26 146 46 146 74C160 62 176 62 188 70C204 82 224 84 240 78C236 46 222 30 196 28Z", "#a8784a") + L("M170 40l6 8M186 36l3 9M202 38l0 9M218 48l-3 8", "#6d4726", 3.5)
+    + P("M166 84C164 98 168 112 176 120C180 106 178 94 174 84Z", "#5b3c22")
+    + P("M152 62C134 64 126 80 130 100C136 94 144 90 154 88C158 80 158 70 152 62Z", "#4b5560") + P("M152 62C146 62 140 65 136 70C142 76 150 80 157 80C158 72 156 66 152 62Z", "#f0bf3a") + O(145, 71, 2, 2, "#5b3c22")
+    + O(170, 70, 11, 11, "#f0bf3a") + eye(170, 70, 8, "#1d120b") + L("M156 58C164 54 176 54 184 60", "#5b3c22", 4)
+    + L("M178 226V240M170 242l-6 5M178 240v8M186 242l5 5M214 228V240M206 242l-6 5M214 240v8M222 242l5 5", "#f0bf3a", 7) + L("M178 232C168 256 158 262 150 280", "#5b3c22", 2.5),
+
+  dhub: () => shadow(200, 288, 172) + `<defs>${grad("da", "#d8b56a", "#a37b3c")}</defs>`
+    + P("M150 246L128 262L112 282L100 280M260 246L286 262L290 284L306 284", "none") + L("M156 244C140 252 130 264 126 280M258 244C276 250 286 264 286 282", "#8c682f", 17) + L("M126 280l-16 2M126 280l-10 6M126 280l2 7M286 282l14 3M286 282l4 7M286 282l-10 6", "#8c682f", 5)
+    + P("M262 208L276 196L284 212L296 199L302 215L314 203L319 219L330 208L335 224L346 214L350 229L362 221L366 236L378 232L386 246L366 246L358 254L348 247L338 256L328 249L316 259L306 251L292 262L282 252L264 262Z", "#93702f")
+    + L("M284 216L286 248M302 219L304 247M319 223L321 245M335 227L336 243M350 232L351 241", "#5f4519", 3)
+    + P("M46 226C40 206 58 188 88 188C106 188 118 196 130 200C168 178 240 180 276 210L276 250C240 270 164 272 124 252C92 258 54 250 46 226Z", "url(#da)")
+    + P("M124 252C164 272 240 270 276 250C240 256 170 256 124 240Z", "#efd9a0", 'opacity=".8"')
+    + [[150, 206, 9], [176, 198, 11], [206, 196, 10], [236, 202, 11], [166, 222, 8], [194, 216, 10], [224, 218, 9], [252, 220, 8], [146, 228, 6], [208, 234, 7], [240, 236, 6]].map(([x, y, r]) => O(x, y, r, r * .7, "#7d5a26", 'opacity=".55"')).join("")
+    + L("M128 202C120 214 120 238 126 250M114 200C108 212 108 236 112 250", "#8c682f", 3.5) + L("M168 250C152 258 142 268 142 284M246 250C262 256 270 266 268 284", "#c39b50", 17) + L("M142 284l-16 0M142 284l-9 6M142 284l3 7M268 284l-14 4M268 284l2 7M268 284l12 4", "#c39b50", 5)
+    + L("M48 230C62 238 82 238 98 230", "#6b4b1c", 4) + O(54, 212, 2.5, 2, "#4a3312") + O(82, 206, 11, 10, "#e8cf90") + eye(82, 206, 7) + L("M72 197C78 193 88 193 94 199", "#8c682f", 4),
+
+  hedgehog: () => shadow(206, 290, 126) + `<defs>${grad("ha", "#7a5a3f", "#3d2a1c")}</defs>`
+    + range(3, r => range(34, i => { const a = Math.PI * (1.02 + i / 33 * 1.0) + r * .045, k = 1 - r * .2, x = 224, y = 238; const px = x + Math.cos(a) * 112 * k, py = y + Math.sin(a) * 112 * k, qx = x + Math.cos(a + .05) * 146 * k, qy = y + Math.sin(a + .05) * 144 * k; return L(`M${px.toFixed(1)} ${py.toFixed(1)}L${qx.toFixed(1)} ${qy.toFixed(1)}`, i % 2 ? "#4d3524" : "#e9d5b3", 5); }))
+    + P("M118 252C108 168 164 122 226 124C294 126 342 176 336 256C330 274 300 280 224 280C160 280 124 274 118 252Z", "url(#ha)")
+    + range(5, r => range(13 - r, i => { const x = 150 + r * 7 + i * 15, y = 262 - r * 27 - Math.sin(i / (12 - r) * Math.PI) * (22 - r * 3); return L(`M${x} ${y.toFixed(1)}l${7 + i * .5} -19`, (i + r) % 2 ? "#e9d5b3" : "#a5825c", 4); }))
+    + P("M176 184C140 176 118 196 106 218C92 232 74 240 62 250C58 262 70 270 86 272C116 282 158 282 184 268C200 240 196 204 176 184Z", "#f1dfc2")
+    + P("M62 250C74 240 92 232 104 222C112 232 108 252 92 264C78 268 60 262 62 250Z", "#6b4a35") + O(62, 251, 8, 7, "#1f1512")
+    + P("M138 192C132 160 152 146 168 154C182 166 178 190 164 200Z", "#c79c79") + P("M146 188C144 168 154 160 163 165C170 172 168 186 160 192Z", "#eec3a8") + eye(118, 226, 8) + L("M88 264C98 268 108 266 114 260", "#6b4a35", 3)
+    + P("M130 270C126 282 124 288 114 290H142C148 286 150 278 150 272ZM262 272C260 282 256 288 248 290H280C286 284 286 278 286 270Z", "#caa27c"),
+
+  jerboa: () => shadow(196, 291, 92) + `<defs>${grad("ja", "#e3b577", "#c08a4d")}</defs>`
+    + L("M246 218C300 236 346 206 352 158C354 134 350 116 344 100", "#c08a4d", 6) + P("M344 104C330 88 330 66 342 50C356 64 360 88 350 104Z", "#fff") + P("M338 82C336 68 338 58 342 50C350 58 354 70 353 82Z", "#2b2220")
+    + P("M132 150C112 178 128 226 170 240C216 254 262 236 262 196C262 156 214 128 176 132Z", "url(#ja)") + P("M130 170C122 200 142 232 180 240C168 216 160 190 158 166Z", "#fff6e6")
+    + L("M224 224C246 240 246 252 222 258C204 262 196 270 188 284", "#b27c42", 13) + L("M188 285H146", "#b27c42", 9) + O(224, 208, 32, 28, "#d6a363")
+    + L("M208 226C232 244 226 254 204 258C184 262 178 272 172 286", "#e3b577", 13) + L("M172 287H126", "#e3b577", 9) + L("M126 287l-7-3M126 287l-6 3", "#8a5d2e", 3)
+    + P("M136 104C130 50 138 8 152 4C172 12 176 66 164 108Z", "#d6a363") + P("M142 98C138 56 144 24 152 18C164 30 166 66 158 100Z", "#f3b9a2")
+    + P("M160 106C172 54 194 22 208 24C218 44 206 88 184 120Z", "#e3b577") + P("M168 104C178 64 194 40 204 38C208 56 198 86 182 112Z", "#f3b9a2")
+    + P("M182 108C158 92 126 96 110 118C98 132 84 142 80 150C82 162 96 168 114 168C146 176 184 168 194 146C198 130 194 116 182 108Z", "url(#ja)")
+    + P("M80 150C82 162 96 168 114 168C130 172 146 170 158 166C140 158 112 156 98 146Z", "#fff6e6") + O(81, 150, 6, 5, "#d97f77") + eye(134, 130, 13) + L("M92 152C74 146 62 146 50 148M92 156C76 158 64 164 54 172M94 160C82 168 74 176 68 186", "#8a5d2e", 1.8)
+    + L("M142 182C130 190 122 194 114 192M150 192C140 202 130 206 122 204", "#c08a4d", 8),
+
+  flamingo: () => shadow(214, 292, 60) + `<defs>${grad("la", "#ffc2c9", "#f07f92")}</defs>`
+    + L("M236 178L252 224L220 246", "#e0627a", 6) + L("M220 246l-14 4M220 246l-6 8", "#e0627a", 5) + L("M212 180V288", "#ec7488", 7) + O(212, 232, 6, 6, "#d9566f") + L("M212 288l-20 3M212 288l12 4M212 288l-8 5", "#ec7488", 5)
+    + L("M182 146C132 146 118 98 150 72C184 46 176 -8 142 -6", "url(#la)", 17) + L("M182 146C132 146 118 98 150 72C184 46 176 -8 142 -6", "#ffb3bd", 15)
+    + P("M160 140C168 106 220 96 260 116C288 130 306 150 322 178C296 178 282 192 252 194C206 200 158 180 160 140Z", "url(#la)")
+    + P("M196 128C234 116 276 134 306 168C276 166 262 184 236 180C206 176 188 154 196 128Z", "#e8637c") + L("M212 140C238 138 262 148 282 164M210 154C232 154 250 162 264 174", "#ffc2c9", 3.5) + P("M284 164C300 166 314 172 326 184C308 186 294 182 278 178Z", "#33222a")
+    + O(142, -4, 19, 16, "#ffb3bd") + P("M130 -14C108 -14 92 0 92 22C94 30 100 34 104 30C108 18 120 10 134 8Z", "#ffe4dc") + P("M96 6C92 12 91 18 92 22C94 30 100 34 104 30C106 24 109 20 113 16Z", "#2b2220") + O(140, -7, 6, 6, "#ffe98a") + O(140, -7, 3, 3, "#2b2220"),
+
+  dugong: () => `<defs>${grad("ga", "#a9b9bf", "#6d828b")}</defs>`
+    + P("M232 196C240 214 256 224 270 222C276 210 270 196 258 186Z", "#5d717a")
+    + P("M300 142C322 136 336 112 352 104C366 100 372 110 366 124C362 138 356 146 356 154C360 164 372 174 378 188C380 202 368 208 356 200C338 188 322 176 300 176Z", "#7c9099")
+    + P("M54 150C54 108 98 90 146 92C214 90 274 116 316 144L316 172C274 200 210 222 144 214C92 208 54 190 54 150Z", "url(#ga)")
+    + P("M70 186C96 206 120 212 144 214C210 222 274 200 316 172C262 186 180 196 70 186Z", "#dfe7e6", 'opacity=".75"')
+    + P("M60 134C38 140 28 166 34 190C38 206 58 210 74 202C90 194 98 178 94 162Z", "#93a6ad") + P("M34 178C32 198 40 210 58 210C72 208 84 200 88 188C72 192 50 190 34 178Z", "#c4a9a4") + L("M42 192l-3 5M50 196l-2 6M60 197l0 6M70 195l2 6", "#76615e", 2.4)
+    + O(47, 152, 4, 3, "#33424a") + O(60, 146, 4, 3, "#33424a") + eye(92, 138, 6.5) + L("M82 128C88 124 98 124 104 130", "#5d717a", 3) + L("M110 112C118 124 118 146 112 158M100 178C108 176 114 172 118 166", "#6d828b", 3)
+    + P("M138 194C120 210 114 238 126 252C146 252 168 226 172 198Z", "#7c9099") + L("M130 244C138 232 146 218 152 204", "#5d717a", 3) + L("M180 108C220 108 256 122 284 138", "#c6d3d6", 5, 'opacity=".7"'),
+
+  whale: () => `<defs>${grad("wa", "#4b7f9f", "#234c68")}<clipPath id="wc"><path d="M14 152C10 118 54 96 118 94C206 88 286 118 344 146L344 162C286 190 200 214 112 206C50 200 16 184 14 152Z"/></clipPath></defs>`
+    + P("M336 150L380 74C392 72 392 92 384 116C378 134 374 146 374 154C380 172 388 192 388 210C384 220 374 216 366 206L336 162Z", "#2c5a78") + P("M206 98L246 48C256 48 252 74 258 108Z", "#2c5a78") + P("M284 122L304 100C310 102 308 116 312 130Z", "#2c5a78")
+    + P("M14 152C10 118 54 96 118 94C206 88 286 118 344 146L344 162C286 190 200 214 112 206C50 200 16 184 14 152Z", "url(#wa)")
+    + `<g clip-path="url(#wc)">` + P("M0 174C80 190 210 194 350 158V230H0Z", "#dfe9ea")
+    + range(15, i => L(`M${100 + i * 17} 90C${106 + i * 17} 115 ${106 + i * 17} 145 ${98 + i * 17} 176`, "#a9cbdb", 1.6, 'opacity=".55"')) + range(4, r => L(`M90 ${112 + r * 18}C180 ${100 + r * 18} 270 ${118 + r * 13} 344 ${142 + r * 5}`, "#a9cbdb", 1.4, 'opacity=".4"'))
+    + range(60, i => { const c = i % 15, r = Math.floor(i / 15), x = 110 + c * 17, y = 104 + r * 18 + c * (2 - r * .7); return O(x, y, 4.2 - c * .13, 4.2 - c * .13, "#f2f8f8"); }) + range(16, i => O(42 + (i % 6) * 9 + (i % 2) * 3, 110 + Math.floor(i / 6) * 13 + (i % 3) * 3, 2.3, 2.3, "#e2eff1")) + `</g>`
+    + L("M18 158C34 168 58 170 76 164", "#163243", 5) + eye(66, 148, 5.5) + L("M108 140q-7 16 0 34M118 138q-7 18 0 37M128 137q-7 18 0 38", "#163243", 3.2)
+    + P("M128 188C142 214 152 244 172 262C184 262 180 226 190 192Z", "#2c5a78") + [[146, 204], [158, 214], [160, 232], [170, 206]].map(([x, y]) => O(x, y, 3, 3, "#f2f8f8")).join("") + P("M250 184L268 206C274 204 272 190 276 176Z", "#2c5a78"),
+
+  turtle: () => `<defs>${grad("ta", "#c98a3c", "#6d3d17")}<clipPath id="tc"><path d="M108 158C120 92 208 62 278 100C308 118 330 146 336 166C300 190 170 204 108 158Z"/></clipPath></defs>`
+    + P("M262 172C280 196 306 214 330 216C336 204 322 180 306 164Z", "#8a6f3a") + P("M190 180C200 206 222 232 246 236C250 220 236 194 224 176Z", "#7a6132")
+    + P("M96 142C70 122 40 118 26 134C18 142 14 152 18 156C24 158 28 158 32 162C48 178 84 180 112 172Z", "#d8bd7c") + P("M26 134C18 142 14 152 18 156C24 158 28 158 32 162L42 150Z", "#b58c45")
+    + [[56, 128, 9, 6], [76, 134, 9, 6], [62, 144, 6, 5], [84, 150, 8, 6], [94, 164, 7, 4], [70, 164, 8, 5]].map(([x, y, a, b]) => O(x, y, a, b, "#6b4a22")).join("") + eye(45, 144, 5.5) + L("M20 157C32 158 44 160 54 166", "#6b4a22", 2.5)
+    + P("M104 156C150 206 292 200 338 166C344 176 336 184 320 186C260 208 150 208 112 178Z", "#efd9a0")
+    + P("M108 158C120 92 208 62 278 100C308 118 330 146 336 166C300 190 170 204 108 158Z", "url(#ta)")
+    + `<g clip-path="url(#tc)">` + P("M150 92L186 80L204 112L178 142L142 130ZM190 78L238 82L248 112L208 112ZM242 84L282 104L286 128L252 114ZM182 144L208 116L248 116L262 142L228 166L194 164ZM252 118L288 132L304 154L266 142ZM112 150L140 134L176 146L190 166L150 178ZM232 168L264 146L304 158L290 180L240 184Z", "#e2ab56", 'opacity=".9"')
+    + L("M160 100l10 22M200 90l14 14M210 128l14 22M258 100l14 16M150 150l12 14M260 158l14 14M234 126l8 18", "#7a4419", 5) + `</g>` + L("M108 158C120 92 208 62 278 100C308 118 330 146 336 166", "#4d2a0f", 5) + P("M326 150l16 4-8 8 14 4-10 6 8 8-20 0Z", "#6d3d17")
+    + P("M150 170C140 200 108 240 70 262C62 268 66 276 78 274C124 270 176 240 196 184Z", "#d8bd7c") + [[150, 196], [134, 214], [116, 232], [98, 248], [164, 210], [146, 230], [124, 248], [176, 190]].map(([x, y]) => O(x, y, 8, 6, "#6b4a22", `transform="rotate(-42 ${x} ${y})"`)).join(""),
+
+  hamour: () => `<defs>${grad("ma", "#b98a5e", "#75502f")}<clipPath id="mc"><path d="M34 168C48 126 104 88 178 88C240 88 290 122 316 146L316 178C290 206 236 238 172 238C104 238 54 208 34 168Z"/></clipPath></defs>`
+    + P("M116 104C124 76 138 58 146 62L156 74L166 56L176 70L188 54L198 70L210 56L218 74L232 62C258 64 278 88 288 120L240 116Z", "#8a6039") + L("M146 64L144 96M166 60L166 90M188 58L188 88M210 60L212 92M232 66L236 100M256 78L258 110", "#5b3d22", 3)
+    + P("M304 150C322 118 348 108 368 114C380 130 384 150 382 164C382 182 378 200 366 214C346 218 320 206 304 176Z", "#8a6039") + L("M320 152L364 128M322 160L374 150M322 166L374 178M320 174L362 202", "#5b3d22", 3)
+    + P("M196 232C206 254 232 264 256 254C268 242 270 222 268 208Z", "#8a6039")
+    + P("M34 168C48 126 104 88 178 88C240 88 290 122 316 146L316 178C290 206 236 238 172 238C104 238 54 208 34 168Z", "url(#ma)")
+    + `<g clip-path="url(#mc)">` + P("M20 180C100 222 220 226 330 176V250H20Z", "#e8d2b2", 'opacity=".75"') + P("M150 84L174 84L166 180L146 170ZM206 84L230 90L222 190L200 184ZM262 100L280 112L272 186L254 188Z", "#5b3d22", 'opacity=".35"')
+    + range(52, i => { const x = 62 + (i % 13) * 19 + Math.sin(i * 7.3) * 6, y = 108 + Math.floor(i / 13) * 27 + (i % 2) * 13 + Math.cos(i * 5.1) * 5, k = 3.6 + (i * 7 % 5) * .4; return x < 122 && y > 118 && y < 158 ? "" : O(x.toFixed(1), y.toFixed(1), k, k * .92, "#ef8a2c"); }) + `</g>`
+    + L("M34 170C52 178 72 180 92 174", "#3c2614", 6) + P("M32 170C42 186 60 196 80 196C88 190 92 182 94 176C72 182 50 180 32 170Z", "#caa67c") + O(100, 138, 14, 14, "#f3d79a") + eye(100, 138, 9.5)
+    + L("M138 116C152 142 152 182 134 208", "#4d321b", 5) + P("M148 176C176 162 204 176 206 200C196 220 164 220 148 200Z", "#a5774b") + L("M156 182L198 186M156 190L200 198M158 198L190 210", "#5b3d22", 3) + P("M122 226C122 250 136 266 152 264C162 252 160 240 154 232Z", "#8a6039"),
+
+  oyster: () => shadow(202, 288, 150) + `<defs>${grad("ya", "#8d8a78", "#4c4a40")}<radialGradient id="yb" cx=".5" cy=".75" r=".8"><stop offset="0" stop-color="#fffaf4"/><stop offset=".5" stop-color="#e3dcea"/><stop offset="1" stop-color="#a9b9c4"/></radialGradient><radialGradient id="yc" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#f6ece4"/><stop offset="1" stop-color="#bfaeb4"/></radialGradient></defs>`
+    + P("M62 196C48 120 92 46 150 40L168 50L186 34L206 48L226 34L244 50C310 52 354 122 338 196C300 222 100 222 62 196Z", "url(#ya)")
+    + L("M200 206L186 40M200 206L226 42M200 206L128 56M200 206L278 66M200 206L82 100M200 206L322 104M200 206L62 152M200 206L338 152", "#3a382f", 3, 'opacity=".5"')
+    + P("M80 194C72 128 108 66 158 60C190 52 220 52 246 62C296 74 328 128 320 194C280 212 120 212 80 194Z", "url(#yb)") + L("M100 184C96 136 124 90 166 78M300 184C304 140 280 94 238 78", "#fff", 7, 'opacity=".7"')
+    + L("M112 186C112 146 136 108 172 98C200 90 224 94 244 108", "#e7c3d6", 6, 'opacity=".6"') + L("M290 184C292 156 280 130 262 114", "#b8dcdc", 6, 'opacity=".8"')
+    + P("M52 206C110 184 290 184 348 206C346 250 288 288 200 288C112 288 54 250 52 206Z", "url(#ya)") + L("M74 232C120 258 280 258 326 232M98 256C140 274 260 274 302 256", "#3a382f", 4, 'opacity=".55"') + L("M130 214L112 250M168 210L158 276M232 210L242 276M270 214L288 250", "#3a382f", 3, 'opacity=".5"')
+    + O(200, 206, 142, 21, "url(#yb)") + P("M88 206C96 194 116 198 132 194C150 188 168 196 186 192C212 188 240 194 258 192C284 194 304 196 314 208C290 222 240 224 200 224C156 224 108 222 88 206Z", "#d9b8a8") + P("M112 208C140 200 256 200 290 208C262 217 146 218 112 208Z", "#efd6c8")
+    + O(202, 180, 34, 34, "url(#yc)") + O(190, 167, 9, 7, "#fff"),
+  gazelle: () => shadow(212, 291, 104) + `<defs>${grad("za", "#e6bd86", "#cf9c60")}</defs>`
+    + L("M176 190L172 240L176 284M272 186L286 234L280 284", "#b98650", 9) + L("M298 152C308 158 310 170 304 180", "#33241a", 7)
+    + P("M116 90C124 130 132 170 154 190C190 206 258 204 286 194C308 182 310 152 292 138C264 126 212 134 184 128C160 120 150 102 146 82Z", "url(#za)")
+    + P("M146 178C186 192 250 192 290 178C294 186 290 192 284 196C250 208 188 208 156 192Z", "#fffaf0") + L("M150 174C190 187 246 187 286 173", "#a8743f", 4) + P("M292 139C310 148 310 182 288 192C294 174 296 156 292 139Z", "#fffaf0")
+    + L("M160 188L154 240L148 284M286 184L300 236L294 284", "#d9a86c", 10) + L("M148 282v5M176 282v5M280 282v5M294 282v5", "#2b2018", 10)
+    + P("M116 90C122 124 130 160 148 184C138 150 134 118 130 96Z", "#fffaf0", 'opacity=".85"')
+    + L("M136 60C146 40 160 22 156 2C154 -10 146 -16 140 -20", "#4a382c", 6.5) + L("M126 58C130 34 142 16 136 -4C132 -16 122 -20 116 -24", "#2f231b", 6.5) + L("M126 46l9 3M129 36l9 3M133 26l8 3M135 15l8 2M134 4l8 0", "#8c745f", 2)
+    + P("M146 66C160 52 176 50 186 56C180 70 164 80 148 78Z", "#d9a86c") + P("M151 68C162 58 172 56 178 59C172 68 162 73 151 74Z", "#f6d9c0")
+    + P("M150 74C146 54 122 50 108 62C96 74 82 90 72 102C66 112 74 120 88 116C106 112 128 108 140 98C148 92 152 84 150 74Z", "url(#za)")
+    + P("M112 62C100 74 86 90 76 102L88 104C98 94 110 84 116 74Z", "#fffaf0") + L("M116 82C106 90 98 98 90 104", "#7a5230", 5) + P("M72 102C66 112 74 120 88 116C94 114 98 112 104 111C96 108 86 106 80 100Z", "#fffaf0") + O(74, 106, 5, 5, "#2b2018") + eye(120, 76, 7),
+
+  fox: () => shadow(214, 291, 128) + `<defs>${grad("xa", "#e59a4c", "#c07332")}</defs>`
+    + P("M262 178C294 158 340 172 364 212C376 236 368 256 352 256C326 252 292 230 264 216Z", "url(#xa)") + P("M364 212C376 236 368 256 352 256C340 254 330 249 320 243C338 240 352 228 364 212Z", "#fff8ec")
+    + L("M172 212L168 252L172 284M252 208L266 248L260 284", "#8f5424", 12)
+    + P("M126 150C160 156 232 150 268 170C290 184 288 212 266 222C230 230 176 234 148 224C124 212 112 180 126 150Z", "url(#xa)") + P("M116 164C112 190 126 216 148 224C166 230 190 230 206 228C176 218 152 196 144 166Z", "#fff8ec")
+    + L("M154 214L148 252L144 284M264 206L280 246L274 284", "#d18440", 13) + L("M148 256L144 284M172 260L172 284M277 256L274 284M264 256L260 284", "#4a2c18", 11) + L("M144 286h-8M172 286h-8M274 286h-8M260 286h-8", "#4a2c18", 9)
+    + P("M130 118C126 86 134 58 148 46C164 62 170 96 160 126Z", "#b56a2c") + P("M96 122C88 88 90 60 100 46C120 58 132 90 130 120Z", "#e59a4c") + P("M102 114C96 88 97 72 102 62C114 74 122 94 122 114Z", "#5a3520")
+    + P("M160 128C152 106 116 102 98 118C86 132 70 146 50 156C44 164 50 172 64 172C92 182 140 184 158 162C166 150 166 140 160 128Z", "url(#xa)")
+    + P("M50 156C44 164 50 172 64 172C92 182 140 184 158 162C140 166 122 164 110 154C92 148 72 152 50 156Z", "#fff8ec") + O(50, 158, 8, 6.5, "#241710") + L("M62 168C74 171 84 170 94 165", "#5a3520", 3) + eye(108, 138, 6.5, "#3a2110") + L("M96 134C102 127 112 126 120 132", "#8f5424", 3.5),
+
+  hare: () => shadow(212, 291, 108) + `<defs>${grad("ra", "#d3b083", "#a98254")}</defs>`
+    + O(300, 252, 17, 15, "#fff8ec") + P("M132 176C170 146 250 154 286 200C306 232 300 272 270 286H172C142 270 118 218 132 176Z", "url(#ra)") + P("M124 196C122 236 146 270 172 286H212C176 262 158 226 154 190Z", "#fff8ec")
+    + L("M172 214C166 240 158 262 152 284M152 284h-14", "#a98254", 15) + L("M192 218C188 244 180 266 174 285M174 285h-14", "#c79f70", 15)
+    + O(248, 240, 46, 42, "#bd9464") + L("M226 208C250 200 276 212 284 236", "#96703f", 3.5) + L("M262 281H206", "#c79f70", 16)
+    + P("M128 118C122 66 138 8 158 -10C178 14 176 74 158 124Z", "#b58c5c") + P("M150 122C154 66 184 12 208 0C222 28 206 88 176 130Z", "#d3b083") + P("M164 116C170 72 188 38 202 24C206 48 194 90 174 120Z", "#f0bfa6") + P("M144 8C148 0 153 -6 158 -10C164 -4 168 4 170 14C160 8 152 6 144 8ZM188 18C195 9 202 3 208 0C212 8 213 18 212 28C205 21 197 18 188 18Z", "#2b2018")
+    + P("M178 128C162 104 124 104 104 128C88 146 76 156 74 168C76 184 96 192 120 190C152 194 182 184 188 160C190 146 186 136 178 128Z", "url(#ra)") + P("M74 168C76 184 96 192 120 190C136 192 150 190 162 186C142 176 116 180 98 162Z", "#fff8ec") + P("M72 164C76 158 84 158 88 162C86 169 78 171 74 169Z", "#c97a72") + O(130, 146, 15, 15, "#f3e2c6") + eye(130, 146, 11, "#4a2a12")
+    + L("M92 172C74 168 62 168 50 172M94 177C78 178 66 184 56 192", "#7a5a38", 1.8),
+
+  houbara: () => shadow(222, 291, 84) + `<defs>${grad("ba", "#d9b27a", "#b28850")}</defs>`
+    + L("M206 200L200 246L208 284M244 200L250 244L240 284", "#c9b377", 7) + L("M208 286h-20M208 286h9M240 286h-20M240 286h9", "#c9b377", 6)
+    + P("M286 166C318 164 350 172 374 190C350 206 316 208 284 200Z", "#c1955a") + L("M322 172l-6 30M344 176l-6 26", "#5d6a70", 6)
+    + P("M146 158C166 128 230 128 278 150C304 164 312 184 296 196C262 214 206 220 172 206C148 196 138 178 146 158Z", "url(#ba)") + P("M146 170C146 192 162 206 184 210C222 218 262 212 296 196C254 200 194 200 146 170Z", "#fffaf0")
+    + range(30, i => { const c = i % 10, w = Math.floor(i / 10), x = 178 + c * 12 + (w % 2) * 6, y = 148 + w * 14 + c * 1.6; return P(`M${x} ${y.toFixed(1)}q6 -7 12 0q-6 4 -12 0Z`, "#6f4d26"); })
+    + L("M166 170C146 146 142 116 144 88", "#efe4cf", 26) + P("M158 88C162 116 166 138 186 160C176 168 164 162 158 150C150 130 150 108 158 88Z", "#231a14") + L("M150 172C136 176 134 186 140 196M158 180C148 186 148 194 154 202", "#fffaf0", 8)
+    + P("M170 78C172 58 152 46 132 52C116 58 110 70 112 80C118 94 160 100 170 78Z", "#d9b27a") + L("M148 52C160 38 176 36 188 42M146 52C156 32 168 26 180 28", "#fffaf0", 4.5) + L("M152 53C166 46 178 48 188 54", "#231a14", 4) + P("M116 66C104 66 92 70 86 78C96 82 108 82 116 80Z", "#6d6a5e") + O(134, 70, 8.5, 8.5, "#f2cf4a") + eye(134, 70, 5.5),
+
+  hoopoe: () => shadow(214, 291, 70) + `<defs>${grad("pa", "#eba66e", "#d3834a")}</defs>`
+    + L("M206 226L202 284M228 226L230 284", "#6b5648", 6) + L("M202 286h-18M202 286h9M230 286h-18M230 286h9", "#6b5648", 5)
+    + P("M270 188L366 244L350 262L252 218Z", "#231c1a") + P("M314 214L336 227L320 246L300 235Z", "#fffaf0")
+    + range(8, i => { const a = -2.55 + i * .3, x = 158, y = 88, q = n => `${(x + Math.cos(a) * n).toFixed(1)} ${(y + Math.sin(a) * n).toFixed(1)}`; return L(`M${q(14)}L${q(76)}`, "#e59a5c", 14) + L(`M${q(66)}L${q(72)}`, "#fffaf0", 13) + L(`M${q(76)}L${q(84)}`, "#231c1a", 14); })
+    + P("M126 88C124 124 142 146 146 176C150 214 188 238 226 232C262 226 288 204 276 180C250 150 206 146 190 116C186 90 170 66 148 68C134 70 126 78 126 88Z", "url(#pa)") + P("M150 196C160 224 194 238 226 232C240 230 252 226 262 219C222 226 180 216 150 196Z", "#fff0dc")
+    + `<clipPath id="pc"><path d="M186 148C224 138 268 160 300 206C270 224 220 220 196 198C182 184 178 164 186 148Z"/></clipPath>` + P("M186 148C224 138 268 160 300 206C270 224 220 220 196 198C182 184 178 164 186 148Z", "#231c1a") + `<g clip-path="url(#pc)">` + range(4, i => L(`M${212 + i * 24} ${134 + i * 6}C${206 + i * 23} ${164 + i * 6} ${198 + i * 23} ${190 + i * 5} ${186 + i * 24} ${222}`, "#fffaf0", 9)) + `</g>`
+    + L("M132 92C104 92 78 104 58 128", "#3a302b", 7) + L("M132 98C108 98 86 106 66 122", "#3a302b", 4) + eye(144, 90, 6),
+
+  dolphin: () => `<defs>${grad("na", "#7f9aad", "#48647a")}</defs>`
+    + P("M314 150C332 134 356 118 384 116C388 124 378 138 366 150C376 164 382 184 376 194C352 190 330 178 312 168Z", "#48647a") + P("M190 102C204 76 226 60 250 58C246 78 248 96 260 114Z", "#48647a")
+    + P("M20 172C22 164 40 160 60 156C70 126 108 104 152 100C216 94 282 118 324 154L322 168C276 196 214 212 156 208C116 206 84 196 66 184C46 184 26 182 20 172Z", "url(#na)")
+    + P("M22 176C40 184 54 184 66 184C84 196 116 206 156 208C214 212 276 196 322 168C260 180 180 184 128 170C96 164 50 172 22 176Z", "#edf3f4") + P("M150 176C216 184 280 172 324 158L322 168C280 192 226 206 176 208C196 198 176 184 150 176Z", "#a9bcc8", 'opacity=".6"')
+    + L("M22 174C42 178 60 176 78 170C84 168 88 164 90 160", "#2b4152", 3.5) + eye(98, 150, 6) + L("M60 156C64 162 66 166 66 172", "#5d7a8f", 3) + P("M142 190C146 216 162 240 186 250C194 234 190 212 180 196Z", "#48647a") + L("M118 116C156 104 206 106 246 122", "#c5d4dd", 5, 'opacity=".7"'),
+
+  crab: () => shadow(200, 291, 150) + `<defs>${grad("ka", "#5f93b8", "#2f5f86")}</defs>`
+    + [-1, 1].map(d => { const X = n => 200 + d * n; return [[78, 214, 132, 196, 158, 262], [74, 224, 122, 220, 138, 280], [62, 234, 102, 244, 108, 290]].map(([a, b, c, e, f, g]) => L(`M${X(a)} ${b}L${X(c)} ${e}L${X(f)} ${g}`, "#3f7197", 10)).join("")
+      + L(`M${X(76)} 200L${X(136)} 176L${X(168)} 196`, "#3f7197", 11) + `<ellipse cx="${X(176)}" cy="206" rx="13" ry="21" fill="#6fa6ca" transform="rotate(${d * -28} ${X(176)} 206)"/>`
+      + L(`M${X(62)} 178L${X(100)} 146L${X(92)} 110`, "#3f7197", 19) + P(`M${X(78)} 120C${X(66)} 92 ${X(72)} 58 ${X(92)} 34C${X(96)} 52 ${X(94)} 66 ${X(96)} 78C${X(102)} 62 ${X(110)} 50 ${X(122)} 42C${X(128)} 72 ${X(122)} 104 ${X(106)} 122Z`, "url(#ka)") + L(`M${X(92)} 36C${X(95)} 52 ${X(94)} 66 ${X(96)} 78C${X(102)} 62 ${X(110)} 52 ${X(121)} 44`, "#e8704a", 6); }).join("")
+    + L("M178 172V150M222 172V150", "#3f7197", 7) + P("M66 200L92 184L98 174L112 176L120 166L134 170L144 162L158 168C186 160 214 160 242 168L256 162L266 170L280 166L288 176L302 174L308 184L334 200C318 238 270 262 200 262C130 262 82 238 66 200Z", "url(#ka)")
+    + [[130, 200, 8], [156, 190, 6], [172, 214, 8], [200, 196, 7], [228, 214, 8], [244, 190, 6], [270, 200, 8], [144, 226, 6], [200, 236, 7], [256, 226, 6]].map(([x, y, q]) => O(x, y, q, q * .7, "#d5e7ef", 'opacity=".85"')).join("") + L("M176 244C190 252 210 252 224 244", "#1d3f5b", 4) + O(178, 146, 10, 10, "#fff") + O(222, 146, 10, 10, "#fff") + eye(178, 147, 6.5) + eye(222, 147, 6.5),
+
+  starfish: () => { const pt = (k, n) => { const a = -Math.PI / 2 + k * Math.PI / 5; return [200 + Math.cos(a) * n, 158 + Math.sin(a) * n * .94].map(v => +v.toFixed(1)); };
+    const d = range(5, i => { const t = pt(i * 2, 146), v = pt(i * 2 + 1, 58), v0 = pt(i * 2 - 1, 58); return `${i ? "L" : "M"}${v0}L${t}L${v}`; }) + "Z";
+    return `<defs><radialGradient id="ea" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#f6a04a"/><stop offset="1" stop-color="#dd5f33"/></radialGradient></defs>` + shadow(200, 288, 120) + `<path d="${d}" fill="#dd5f33" stroke="#dd5f33" stroke-width="34" stroke-linejoin="round"/><path d="${d}" fill="url(#ea)" stroke="#ee8640" stroke-width="16" stroke-linejoin="round"/>`
+      + range(5, i => range(6, j => { const [x, y] = pt(i * 2, 28 + j * 22); return O(x, y, 6.5 - j * .6, 6.5 - j * .6, "#ffe0ae"); }) + range(3, j => [-1, 1].map(e => { const [x, y] = pt(i * 2 + e * (.62 - j * .15), 46 + j * 24); return O(x, y, 3.4, 3.4, "#ffd08f"); }).join(""))) + O(200, 158, 8, 8, "#ffe0ae"); },
+  viper: () => { const d1 = "M352 282C318 292 292 276 280 258", d2 = "M282 260C262 226 216 236 212 262C208 288 166 294 146 270C126 244 154 216 182 200C206 186 204 156 176 148C164 144 152 144 142 146";
+    return shadow(222, 289, 146) + `<defs>${grad("va", "#e0bd84", "#c0915a")}</defs>` + L(d1, "#b98a52", 13) + L(d2, "#a87a45", 32) + L(d2, "#dcb67a", 27) + L(d2, "#8a5f30", 15, 'stroke-dasharray="1 25"') + L(d1, "#8a5f30", 6, 'stroke-dasharray="1 20"')
+      + P("M166 130C140 122 108 126 88 142C80 150 84 160 98 164C124 172 152 170 170 162C180 154 178 138 166 130Z", "url(#va)") + P("M118 130C114 118 112 108 116 98C122 106 128 116 130 128ZM138 128C138 114 142 104 148 96C152 108 150 120 148 130Z", "#a87a45")
+      + eye(122, 140, 7, "#d08a1c") + O(122, 140, 2, 6, "#1c120a") + L("M90 156C108 162 126 162 142 158", "#7a5026", 3) + O(92, 148, 2, 2, "#5a3a1c") + L("M86 154C72 156 62 160 54 158M62 159L50 166", "#c0392f", 3); },
+
+  scorpion: () => shadow(210, 290, 140) + `<defs>${grad("qa", "#e3b04a", "#b87f26")}</defs>`
+    + range(4, i => L(`M${176 + i * 24} 236L${160 + i * 32} ${218 - i * 2}L${146 + i * 42} 284`, "#a87222", 7))
+    + L("M282 232C334 222 364 176 344 126C330 88 292 70 258 82", "#a87222", 25) + [[300, 226], [326, 206], [343, 176], [343, 142], [325, 108], [296, 86]].map(([x, y]) => O(x, y, 17, 17, "#d79f3a") + O(x - 3, y - 4, 9, 8, "#ecc36c")).join("")
+    + P("M272 70C248 62 226 74 226 94C228 108 218 118 206 126C228 130 250 122 262 108C274 98 280 82 272 70Z", "#8c4f1c")
+    + P("M150 238C152 216 180 206 220 208C262 210 292 220 292 236C290 254 258 264 216 264C176 264 150 256 150 238Z", "url(#qa)") + L("M190 212C184 228 184 246 190 262M212 209C206 226 206 248 212 264M234 210C229 226 229 248 234 263M256 213C252 228 252 246 256 259", "#93621c", 3.5)
+    + P("M110 236C114 218 138 212 164 216C178 224 178 250 164 258C136 262 112 254 110 236Z", "#d79f3a") + eye(132, 228, 5) + eye(146, 224, 3.5)
+    + L("M126 246C100 258 82 250 76 232", "#a87222", 11) + L("M122 224C108 206 92 200 84 186", "#a87222", 11)
+    + P("M92 240C70 250 44 238 34 210C48 218 58 218 66 214C58 206 52 196 52 184C74 190 96 214 92 240Z", "url(#qa)") + P("M98 194C80 194 62 176 62 148C72 160 82 162 90 160C86 150 86 140 90 130C108 144 114 176 98 194Z", "url(#qa)"),
+
+  locust: () => shadow(210, 290, 130) + `<defs>${grad("ua", "#d8c25a", "#a5892f")}</defs>`
+    + L("M150 226L134 256L122 286M178 230L176 260L166 286", "#93782a", 7) + L("M122 286h-10M166 286h-10", "#93782a", 6)
+    + P("M150 196C200 184 290 196 356 226C362 234 356 242 344 242C280 246 200 246 156 236Z", "url(#ua)") + range(6, i => L(`M${206 + i * 23} ${200 + i * 4}q-7 20 0 42`, "#8a6f24", 3))
+    + P("M160 190C220 160 310 176 378 218C340 230 230 226 166 214Z", "#cdb98a") + L("M176 196C240 182 310 192 366 216M190 206C240 198 300 202 346 216", "#8d7445", 2.5) + [[214, 188], [244, 186], [274, 192], [304, 200], [230, 202], [262, 206], [292, 210]].map(([x, y]) => O(x, y, 6, 4, "#7a5f34")).join("")
+    + P("M104 176C130 164 164 168 176 190C178 214 170 236 152 240C128 240 108 226 102 206Z", "#c3a93f") + L("M150 172C160 190 160 218 150 238", "#8a6f24", 3.5)
+    + P("M66 186C68 164 90 158 112 168C122 188 118 214 104 228C84 230 66 214 66 186Z", "url(#ua)") + O(88, 184, 11, 14, "#5a3220") + O(85, 179, 3.5, 4, "#fff") + L("M72 210C80 218 88 220 96 218", "#7a6020", 3) + L("M78 166C66 142 52 126 34 118M90 162C86 136 78 116 64 100", "#8a6f24", 4)
+    + L("M206 236L278 132L306 284", "#8a6f24", 8) + P("M200 242C208 204 244 154 280 124C290 130 288 142 280 152C256 190 228 226 210 246Z", "#c9b04a") + L("M214 228L268 150M226 226l-6 -14M240 206l-8 -12M254 186l-8 -12", "#8a6f24", 3) + L("M290 196l9 -3M294 216l9 -3M298 236l9 -3M302 256l9 -3M306 285h16", "#8a6f24", 5),
+
+  owl: () => shadow(200, 291, 90) + `<defs>${grad("ia", "#cf9d62", "#94652f")}</defs>` + P("M104 290C112 262 148 252 200 254C252 252 288 262 298 290Z", "#a58b6c") + P("M104 290C126 276 180 272 298 290Z", "#8b7256")
+    + P("M136 40C120 28 114 8 118 -12C138 -4 152 8 162 22ZM264 40C280 28 286 8 282 -12C262 -4 248 8 238 22Z", "#7a4f26")
+    + P("M200 14C146 12 118 46 122 90C108 130 112 200 140 238C160 258 240 258 260 238C288 200 292 130 278 90C282 46 254 12 200 14Z", "url(#ia)") + P("M200 122C168 118 150 140 152 180C154 220 174 246 200 248C226 246 246 220 248 180C250 140 232 118 200 122Z", "#f3dfbb")
+    + range(17, i => { const w = Math.floor(i / 4), c = i % 4, x = 168 + c * 18 + (w % 2) * 8, y = 150 + w * 21; return P(`M${x} ${y}q7 9 0 17q-7 -8 0 -17Z`, "#7a4f26"); })
+    + P("M126 104C104 146 112 208 142 238C156 204 154 146 142 112ZM274 104C296 146 288 208 258 238C244 204 246 146 258 112Z", "#7a4f26") + L("M124 146l14 8M124 170l16 8M128 194l16 8M276 146l-14 8M276 170l-16 8M272 194l-16 8", "#cf9d62", 4)
+    + O(165, 74, 38, 40, "#f3dfbb") + O(235, 74, 38, 40, "#f3dfbb") + O(167, 74, 26, 26, "#f08a1c") + O(233, 74, 26, 26, "#f08a1c") + eye(167, 74, 15, "#17100a") + eye(233, 74, 15, "#17100a") + L("M130 42C150 28 178 34 196 58M270 42C250 28 222 34 204 58", "#7a4f26", 7)
+    + P("M200 84C188 88 186 100 200 120C214 100 212 88 200 84Z", "#3b3230") + L("M172 244v14M184 246v14M216 246v14M228 244v14", "#d9b45a", 9),
+
+  gull: () => shadow(214, 291, 84) + `<defs>${grad("ga2", "#c3ced6", "#93a3af")}</defs>` + L("M204 214V284M232 214V284", "#f0a93a", 7) + P("M180 290L204 278L212 290ZM208 290L232 278L240 290Z", "#f0a93a")
+    + P("M306 176L374 204L352 214L296 204Z", "#2b2b30") + P("M126 116C128 160 140 206 184 222C230 234 290 214 318 190C290 158 238 140 196 136C184 122 184 104 178 88Z", "#ffffff") + P("M150 196C172 226 240 232 290 206C244 212 190 208 150 196Z", "#dfe6ea")
+    + P("M182 146C226 134 288 156 336 192C300 206 232 210 200 192C182 180 176 160 182 146Z", "url(#ga2)") + P("M298 170C318 178 340 190 356 202C336 206 318 204 300 200Z", "#2b2b30") + L("M330 193l7 5M342 200l6 3", "#fff", 5) + L("M200 172C232 188 268 192 302 188", "#7f909c", 3)
+    + O(148, 90, 37, 34, "#ffffff") + P("M116 86C96 84 74 90 60 100C62 108 70 114 78 112C92 110 106 106 116 104Z", "#f4b52e") + L("M66 101C84 101 100 98 116 96", "#c98d1a", 2.5) + O(76, 107, 4.5, 4, "#d8402c") + O(136, 82, 9, 9, "#f7dc7a") + eye(136, 82, 6),
+
+  cormorant: () => shadow(212, 292, 100) + `<defs>${grad("ya2", "#3c4a48", "#161d1e")}</defs>` + P("M112 292C116 268 152 254 208 254C266 254 304 268 310 292Z", "#a58b6c") + P("M112 292C150 276 250 276 310 292Z", "#8b7256")
+    + P("M262 196L312 268L284 276L236 226Z", "#161d1e") + P("M190 240L180 258H214L206 238ZM224 238L220 258H254L240 236Z", "#2a2f33")
+    + P("M150 20C176 14 196 28 194 52C190 78 178 92 182 112C222 122 268 152 272 206C262 240 222 252 190 246C154 238 142 196 150 158C156 126 144 96 148 66C140 58 136 30 150 20Z", "url(#ya2)")
+    + P("M196 128C240 136 274 168 280 224C256 222 214 206 200 174C192 156 190 138 196 128Z", "#2c3b38") + L("M206 146C230 154 250 172 262 196M206 164C224 172 242 188 254 208", "#5e7a70", 3.5) + L("M160 80C164 104 164 128 158 154M160 178C160 200 168 220 180 232", "#53645f", 4, 'opacity=".7"')
+    + P("M150 36C124 34 98 38 74 46C68 50 70 58 78 60C80 56 84 54 90 54C112 56 134 56 150 56Z", "#7c8588") + L("M84 50C108 47 130 46 150 47", "#454d50", 2.5) + P("M150 34C142 38 140 52 148 62C160 60 164 46 160 38Z", "#6e8f58") + eye(164, 38, 6.5, "#1b6b57"),
+
+  kingfish: () => `<defs>${grad("ta2", "#5d8295", "#c9d6db")}</defs>` + P("M322 146L380 74C388 82 374 122 360 150C374 176 388 216 380 226L322 158Z", "#4a6b7c")
+    + P("M132 112C140 84 156 76 172 78C196 88 214 98 226 106ZM222 106L252 68C258 72 252 92 260 112ZM216 194L244 232C250 228 246 208 252 192Z", "#4a6b7c") + range(5, i => P(`M${266 + i * 13} ${116 + i * 5}l10 -9l2 12ZM${262 + i * 13} ${188 - i * 5}l10 9l2 -12Z`, "#4a6b7c"))
+    + P("M18 158C42 126 102 104 170 102C236 102 296 132 340 150C296 172 236 200 166 200C102 200 44 186 18 158Z", "url(#ta2)") + P("M30 166C84 190 150 196 210 190C160 204 70 200 30 166Z", "#eef3f4") + range(13, i => L(`M${118 + i * 14} ${116 + Math.abs(i - 4) * 1.9}q-6 12 0 24t0 ${i % 2 ? 22 : 30}`, "#456575", 4.5, 'opacity=".75"'))
+    + L("M20 160C40 168 60 168 78 160", "#2c4552", 3.5) + L("M30 163l4 6l4 -5l4 7l4 -6l4 7l4 -6", "#fff", 2) + eye(74, 142, 8) + L("M104 118C114 138 114 168 102 188", "#456575", 4) + P("M112 160C132 152 152 158 162 170C146 178 124 176 112 160Z", "#4a6b7c"),
+
+  ray: () => `<defs>${grad("sa2", "#b59a72", "#7d6443")}</defs>` + L("M226 206C258 236 300 246 334 268C352 280 368 282 386 276", "#7d6443", 11) + L("M300 246C330 262 352 282 386 276", "#6b5436", 6) + P("M284 238L300 214L298 244Z", "#efe3c8")
+    + P("M112 60C150 52 196 58 232 40C262 26 292 6 306 -4C308 48 296 98 270 136C258 160 252 190 240 214C222 226 204 220 192 212C160 222 116 236 74 250C54 254 40 250 34 244C64 218 84 184 88 148C90 112 92 78 112 60Z", "url(#sa2)")
+    + P("M118 74C150 68 188 74 206 96C228 124 238 172 232 206C202 206 160 190 134 160C112 132 104 98 118 74Z", "#c9b08a", 'opacity=".7"') + P("M240 206C262 206 270 220 262 236C246 238 232 230 226 216ZM196 212C200 232 214 244 230 242C236 232 232 220 224 212Z", "#7d6443")
+    + [[246, 60, 8], [272, 44, 7], [262, 92, 9], [230, 86, 7], [118, 176, 8], [92, 206, 8], [146, 202, 8], [72, 230, 6], [246, 130, 7], [122, 208, 6]].map(([x, y, q]) => O(x, y, q, q, "#3f7fb0")).join("")
+    + O(128, 88, 13, 12, "#8d7450") + O(158, 78, 13, 12, "#8d7450") + eye(126, 86, 7.5) + eye(156, 76, 7.5) + L("M170 130C186 150 200 172 208 194", "#7d6443", 4),
+
+  shrimp: () => { const seg = i => { const a = -2.75 + i * .46; return [(206 + Math.cos(a) * 82).toFixed(1), (196 + Math.sin(a) * 78).toFixed(1), 40 - i * 3.4]; };
+    return `<defs>${grad("ra2", "#ffb39a", "#ec7f66")}</defs>` + L("M92 150C52 120 40 60 82 6M96 158C40 146 14 98 20 44", "#e0654c", 3.5) + range(5, i => L(`M${130 + i * 17} ${206 + i * 3}q-16 24 -${30 - i * 4} 52`, "#e0654c", 5.5)) + range(4, i => L(`M${226 + i * 12} ${196 + i * 9}q-10 14 -26 18`, "#e0654c", 8))
+      + P("M268 238C300 236 326 250 338 270C314 278 286 272 264 256ZM262 246C280 262 288 282 282 300C262 296 248 276 250 254Z", "#e0654c") + O(268, 238, 17, 19, "#ec7f66")
+      + [6, 5, 4, 3, 2, 1].map(i => { const [x, y, q] = seg(i); return `<circle cx="${x}" cy="${y}" r="${q}" fill="url(#ra2)" stroke="#d95f47" stroke-width="3"/>`; }).join("")
+      + P("M176 112C150 104 110 122 92 146C76 152 58 152 42 144C54 166 74 178 92 182C112 206 150 214 172 196C194 176 196 128 176 112Z", "url(#ra2)", 'stroke="#d95f47" stroke-width="3" stroke-linejoin="round"') + L("M160 122C148 144 148 176 160 196", "#d95f47", 3) + eye(104, 154, 9); },
+
+  octopus: () => shadow(200, 290, 140) + `<defs>${grad("oa2", "#d9785f", "#a8483f")}</defs>`
+    + ["M168 190C140 230 96 214 62 236C42 252 56 276 74 264", "M232 190C260 230 304 214 338 236C358 252 344 276 326 264", "M178 200C160 246 124 246 104 268C92 284 112 292 122 280", "M222 200C240 246 276 246 296 268C308 284 288 292 278 280", "M160 172C124 190 84 170 56 184C32 200 46 224 62 212", "M240 172C276 190 316 170 344 184C368 200 354 224 338 212", "M190 206C184 244 166 258 158 280", "M210 206C216 244 234 258 242 280"].map((d, i) => L(d, i < 4 ? "#b8554a" : "#c5634f", 21 - (i % 4))).join("")
+    + [[132, 224], [106, 224], [80, 230], [268, 224], [294, 224], [320, 230], [142, 250], [122, 260], [258, 250], [278, 260], [112, 182], [84, 180], [288, 182], [316, 180], [178, 246], [222, 246]].map(([x, y]) => O(x, y + 4, 4.5, 4, "#f4c0ac")).join("")
+    + P("M200 -8C140 -8 112 40 122 92C128 124 146 140 150 172C156 214 244 214 250 172C254 140 272 124 278 92C288 40 260 -8 200 -8Z", "url(#oa2)") + [[160, 34, 10], [226, 20, 12], [250, 64, 8], [148, 76, 7], [196, 52, 8], [188, 12, 6]].map(([x, y, q]) => O(x, y, q, q * .8, "#9a3f37", 'opacity=".45"')).join("")
+    + O(168, 140, 20, 19, "#f7dfb4") + O(232, 140, 20, 19, "#f7dfb4") + eye(168, 141, 11) + eye(232, 141, 11) + L("M186 176C194 183 206 183 214 176", "#7c2f2a", 4),
+
+  urchin: () => shadow(200, 290, 130) + `<defs><radialGradient id="ub" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#7d5a94"/><stop offset="1" stop-color="#33203f"/></radialGradient></defs>`
+    + range(2, r => range(33, i => { const a = Math.PI * (.93 + i / 32 * 1.14) + r * .05, n = (r ? 128 : 158) + (i * 7 % 5) * 6, x = 200, y = 206, c = Math.cos(a), q = Math.sin(a); return P(`M${(x + c * 60 - q * 5).toFixed(1)} ${(y + q * 60 + c * 5).toFixed(1)}L${(x + c * n).toFixed(1)} ${(y + q * n).toFixed(1)}L${(x + c * 60 + q * 5).toFixed(1)} ${(y + q * 60 - c * 5).toFixed(1)}Z`, r ? "#6a4a80" : "#3b2549"); }))
+    + P("M112 226C108 162 148 126 200 126C252 126 292 162 288 226C284 266 250 284 200 284C150 284 116 266 112 226Z", "url(#ub)")
+    + range(24, i => { const w = Math.floor(i / 6), c = i % 6, x = 138 + c * 25 + (w % 2) * 10, y = 160 + w * 28; return P(`M${x - 5} ${y + 4}L${x + (x - 200) * .28} ${y - 34 + w * 6}L${x + 5} ${y + 4}Z`, i % 2 ? "#9672ad" : "#523663"); }) + range(5, i => O(152 + i * 24, 270 - Math.abs(i - 2) * 3, 4, 4, "#d9b7e6")),
+
+  jelly: () => `<defs>${grad("ja2", "#f7dff0", "#c98fd0")}</defs>` + range(9, i => L(`M${122 + i * 19.5} 136C${106 + i * 19.5} ${176 + (i % 3) * 8} ${142 + i * 18} ${204 + (i % 2) * 14} ${124 + i * 19} ${246 + (i % 3) * 16}`, i % 2 ? "#e3b3e2" : "#f3d3ee", 5))
+    + [160, 188, 214, 240].map((x, i) => L(`M${x} 126q-14 24 0 44t0 40t0 ${26 + i % 2 * 14}`, "#fff", 15, 'opacity=".55"') + L(`M${x} 126q-14 24 0 44t0 40t0 ${26 + i % 2 * 14}`, "#c77fc6", 5, 'opacity=".7"')).join("")
+    + P("M94 128C88 44 140 -16 200 -16C260 -16 312 44 306 128C296 144 284 146 274 132C264 148 248 148 238 134C228 150 210 150 200 136C190 150 172 150 162 134C152 148 136 148 126 132C116 146 104 144 94 128Z", "url(#ja2)", 'opacity=".95"')
+    + L("M200 0V112M166 8C146 44 142 80 146 112M234 8C254 44 258 80 254 112", "#b470bd", 4, 'opacity=".5"') + P("M126 74C130 40 148 18 170 8C158 32 148 54 146 82C140 90 128 88 126 74Z", "#fff", 'opacity=".65"') + eye(178, 84, 7) + eye(222, 84, 7) + L("M190 104C196 110 204 110 210 104", "#7d3f88", 3.5),
+  frog: () => shadow(200, 290, 138) + `<defs>${grad("fr", "#a9a55a", "#77743a")}${grad("fr2", "#f7efcf", "#ddcf9d")}</defs>`
+    + P("M118 190C70 186 42 224 58 262C66 282 92 288 124 284L150 230ZM282 190C330 186 358 224 342 262C334 282 308 288 276 284L250 230Z", "#7d7a3e")
+    + L("M96 284H50M92 280L58 268M304 284H350M308 280L342 268", "#8f8b48", 11)
+    + P("M200 112C140 112 104 156 104 214C104 262 140 286 200 286C260 286 296 262 296 214C296 156 260 112 200 112Z", "url(#fr)")
+    + P("M200 182C158 182 136 208 138 240C140 268 164 284 200 284C236 284 260 268 262 240C264 208 242 182 200 182Z", "url(#fr2)")
+    + L("M130 214C118 240 124 262 134 280M270 214C282 240 276 262 266 280", "#8f8b48", 24) + L("M134 283L112 286M134 283L130 288M136 283L154 286M266 283L288 286M266 283L270 288M264 283L246 286", "#8f8b48", 9)
+    + P("M200 78C138 78 96 106 94 142C94 176 142 194 200 194C258 194 306 176 306 142C304 106 262 78 200 78Z", "url(#fr)")
+    + P("M100 156C122 178 160 186 200 186C240 186 278 178 300 156C292 184 246 198 200 198C154 198 108 184 100 156Z", "url(#fr2)") + L("M100 154C126 176 162 183 200 183C238 183 274 176 300 154", "#4c4a22", 4)
+    + O(142, 88, 33, 32, "#8f8b48") + O(258, 88, 33, 32, "#8f8b48") + O(142, 87, 24, 23, "#e8b83a") + O(258, 87, 24, 23, "#e8b83a") + O(142, 87, 17, 9, "#1c150c") + O(258, 87, 17, 9, "#1c150c") + O(136, 82, 5, 4, "#fff") + O(252, 82, 5, 4, "#fff")
+    + O(188, 130, 3, 4, "#4c4a22") + O(212, 130, 3, 4, "#4c4a22")
+    + [[114, 132, 7], [128, 146, 5], [286, 132, 7], [272, 146, 5], [200, 96, 7], [182, 108, 5], [220, 108, 5], [166, 132, 5], [234, 132, 5], [74, 226, 8], [88, 246, 6], [94, 212, 6], [326, 226, 8], [312, 246, 6], [306, 212, 6], [70, 250, 5], [330, 250, 5]].map(([x, y, q]) => O(x, y, q, q * .85, "#5f5c2b") + O(x - q * .2, y - q * .25, q * .5, q * .4, "#c4bf78")).join(""),
+
+  // ——— النباتات ———
+  palm: () => { const fr = [[-150, 66], [-138, 10], [-104, -46], [-46, -84], [30, -90], [92, -58], [134, -4], [150, 58], [-112, 104], [114, 100]];
+    return shadow(214, 291, 90) + P("M186 290C182 220 184 150 196 76H216C214 150 220 220 232 290Z", "#9a6b3f") + range(13, i => L(`M${187 + (i > 8 ? 0 : i * .8)} ${274 - i * 15}q${20 - i * .6} 12 ${38 - i * 1.6} 0`, "#6f4a28", 4))
+      + fr.map(([x, y], i) => { const d = `M206 74Q${206 + x * .55} ${60 + Math.min(y, 20) * .9 - 34} ${206 + x} ${74 + y}`; return L(d, i % 2 ? "#2f7d45" : "#3f9a57", 38, 'style="stroke-linecap:butt" stroke-dasharray="4.5 3"') + L(d, "#1f5c31", 4.5); }).join("")
+      + [[176, 104], [234, 104], [204, 118]].map(([x, y]) => L(`M206 78Q${x} ${y - 24} ${x} ${y - 6}`, "#d9a441", 5) + range(13, j => O(x - 14 + (j % 4) * 9 + (Math.floor(j / 4) % 2) * 3, y + Math.floor(j / 4) * 11, 6, 7.5, j % 3 ? "#b5521f" : "#d9772c"))).join(""); },
+
+  sidr: () => shadow(204, 291, 118) + P("M178 290C188 250 186 214 162 178L182 172L200 204L222 164L242 172C222 212 220 250 236 290Z", "#7a5636") + L("M196 286C202 258 200 234 196 214M216 284C212 262 212 244 216 226", "#5a3d24", 3.5)
+    + [[118, 146, 58], [288, 142, 60], [160, 86, 66], [246, 80, 68], [204, 40, 58], [204, 136, 70]].map(([x, y, q], i) => O(x, y, q, q * .84, ["#2f7a41", "#2f7a41", "#3b8e4e", "#3b8e4e", "#4aa35f", "#3f9554"][i])).join("")
+    + range(46, i => { const a = i * 2.4, n = 13 * Math.sqrt(i + 1), x = 204 + Math.cos(a) * n * 1.45, y = 100 + Math.sin(a) * n * .92; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="11" ry="7" fill="${i % 2 ? "#63b874" : "#2b6f3a"}" transform="rotate(${i * 47 % 180} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; })
+    + [[110, 150], [144, 112], [172, 160], [206, 116], [246, 150], [292, 150], [268, 100], [226, 56], [172, 60], [310, 116], [92, 128], [212, 176]].map(([x, y]) => O(x, y, 10, 10.5, "#e08a2a") + O(x - 3, y - 4, 3, 2.6, "#ffd79a")).join(""),
+
+  samr: () => shadow(204, 291, 120) + P("M184 290C192 246 184 208 132 142L144 136L196 194L206 118H220L214 196L282 130L294 138C232 206 222 246 230 290Z", "#6b4a30") + L("M150 156L104 128M176 180L168 124M262 154L318 122M226 178L252 122", "#6b4a30", 7)
+    + [[96, 118, 72, 22], [312, 112, 70, 22], [204, 104, 96, 28], [146, 82, 84, 26], [262, 78, 84, 26], [204, 58, 94, 25]].map(([x, y, a, b], i) => O(x, y, a, b, ["#5d8a3c", "#5d8a3c", "#5d8a3c", "#6d9c47", "#6d9c47", "#7fae55"][i])).join("")
+    + range(44, i => { const x = 40 + (i * 61) % 330, y = 52 + (i * 29) % 66; return Math.abs(x - 204) > 78 + (y - 40) * 1.3 ? "" : O(x, y, 5.5, 5.5, i % 3 ? "#a3c96d" : "#f3d65a"); }) + L("M128 146l-6 -12M156 166l-10 -8M276 142l6 -12M250 162l10 -8", "#f3ead6", 3),
+
+  mangrove: () => `<defs>${grad("ma3", "#3f9b5c", "#1f6638")}</defs>` + O(200, 280, 184, 20, "#8b7a58") + O(200, 284, 184, 16, "#5fb9c6", 'opacity=".65"')
+    + L("M196 200C186 230 160 250 146 280M204 200C202 232 196 256 190 282M212 200C224 232 246 250 258 280M182 212C158 224 128 244 108 276M228 212C252 224 280 246 298 276M206 196V150M200 200L160 150M212 200L256 148", "#7a5a3c", 11)
+    + [[104, 142, 60], [302, 140, 60], [158, 98, 66], [250, 94, 68], [204, 60, 56], [204, 142, 72]].map(([x, y, q]) => O(x, y, q, q * .78, "url(#ma3)")).join("")
+    + range(50, i => { const a = i * 2.4, n = 13 * Math.sqrt(i + 1), x = (204 + Math.cos(a) * n * 1.55).toFixed(1), y = (108 + Math.sin(a) * n * .78).toFixed(1); return `<ellipse cx="${x}" cy="${y}" rx="15" ry="5.5" fill="${i % 2 ? "#5cb878" : "#1d5a32"}" transform="rotate(${-50 + i * 31 % 100} ${x} ${y})"/>`; })
+    + range(17, i => { const x = 34 + i * 21, h = 22 + (i * 7 % 4) * 6; return P(`M${x - 4} 290L${x} ${288 - h}L${x + 4} 290Z`, "#5a4028"); }) + L("M40 296h60M150 298h80M280 296h66", "#e3f5f6", 3, 'opacity=".8"'),
+
+  awsaj: () => { const br = [[-150, 120], [-118, 178], [-78, 214], [-34, 236], [14, 240], [58, 226], [104, 190], [142, 134], [-130, 66], [126, 72]];
+    return shadow(204, 290, 130) + br.map(([x, y], i) => { const ex = 204 + x, ey = 290 - y, mx = 204 + x * .35, my = 290 - y * .72;
+      return L(`M204 288Q${mx} ${my} ${ex} ${ey}`, i % 2 ? "#8c7355" : "#a68b69", 7) + range(5, j => { const t = .32 + j * .16, u = 1 - t, px = u * u * 204 + 2 * u * t * mx + t * t * ex, py = u * u * 288 + 2 * u * t * my + t * t * ey, d = j % 2 ? 1 : -1;
+        return L(`M${px.toFixed(1)} ${py.toFixed(1)}l${d * 20} -15`, "#6f5a40", 3) + `<ellipse cx="${(px - d * 10).toFixed(1)}" cy="${(py - 9).toFixed(1)}" rx="12" ry="5" fill="${j % 2 ? "#7fa56a" : "#5f8a50"}" transform="rotate(${d * 40} ${(px - d * 10).toFixed(1)} ${(py - 9).toFixed(1)})"/>` + ((i + j) % 2 ? "" : O(+(px + d * 7).toFixed(1), +(py + 9).toFixed(1), 7.5, 8.5, "#d8342c") + O(+(px + d * 7 - 2).toFixed(1), +(py + 6).toFixed(1), 2.2, 2.2, "#ffb9ae")); }); }).join(""); },
+
+  qataf: () => { const st = [[-128, 126], [-88, 184], [-38, 222], [18, 236], [70, 206], [118, 146]];
+    return shadow(204, 290, 118) + st.map(([x, y]) => L(`M204 276Q${204 + x * .3} ${276 - y * .6} ${204 + x} ${276 - y}M${204 + x * .5} ${276 - y * .62}l${x < 0 ? 26 : -26} -44M${204 + x * .62} ${276 - y * .72}l${x < 0 ? -34 : 34} -18`, "#6d9a5c", 5)).join("")
+      + st.flatMap(([x, y]) => [[204 + x, 276 - y], [204 + x * .5 + (x < 0 ? 26 : -26), 232 - y * .62], [204 + x * .62 + (x < 0 ? -34 : 34), 258 - y * .72]]).map(([x, y], k) => range(7, j => { const a = j * 1.05, n = j ? 14 : 0; return `<g transform="translate(${(x + Math.cos(a) * n).toFixed(1)} ${(y + Math.sin(a) * n * .85).toFixed(1)})">` + range(5, q => O(+(Math.cos(q * 1.257) * 5).toFixed(1), +(Math.sin(q * 1.257) * 5).toFixed(1), 4.6, 4.6, (j + k) % 2 ? "#c65fae" : "#e08fcb")) + O(0, 0, 2.6, 2.6, "#fff3d0") + `</g>`; })).join("")
+      + [-74, -52, -30, -8, 14, 36, 58, 78].map((a, i) => `<path d="M204 288C188 262 188 226 204 198C220 226 220 262 204 288Z" fill="${i % 2 ? "#4f8a58" : "#6aa56f"}" transform="rotate(${a} 204 288)"/>`).join(""); },
+
+  hanzal: () => { const leaf = (x, y, k, a) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><path d="M0 0C-8 -10 -28 -6 -34 -18C-24 -20 -20 -26 -30 -38C-18 -36 -12 -40 -14 -56C-6 -52 -4 -58 0 -70C4 -58 6 -52 14 -56C12 -40 18 -36 30 -38C20 -26 24 -20 34 -18C28 -6 8 -10 0 0Z" fill="#5f9a4c"/><path d="M0 0V-58M0 -14L-22 -20M0 -14L22 -20M0 -30L-18 -34M0 -30L18 -34" fill="none" stroke="#3b6f30" stroke-width="2.5"/></g>`;
+    const fruit = (x, y, q, a, b) => shadow(x, y + q * .92, q * .9) + O(x, y, q, q * .94, a) + [-.62, -.22, .22, .62].map(t => L(`M${x} ${y - q * .9}Q${x + t * q * 2.1} ${y} ${x} ${y + q * .9}`, b, q * .13, 'stroke-dasharray="9 4"')).join("") + O(x - q * .36, y - q * .42, q * .2, q * .14, "#fff", 'opacity=".55"') + L(`M${x} ${y - q * .9}q4 -10 14 -14`, "#5f8a3c", 5);
+    return L("M20 268C70 226 120 268 170 236C230 200 280 250 330 212C350 198 366 200 384 210", "#6b9a4a", 7) + L("M330 212c14 -26 34 -22 30 -6s-22 8 -16 -6M96 250c-8 -26 10 -40 18 -26s-14 14 -10 0", "#6b9a4a", 3)
+      + leaf(60, 246, 1, -18) + leaf(128, 252, 1.15, 8) + leaf(208, 216, 1.25, -8) + leaf(284, 230, 1.1, 14) + leaf(346, 206, .95, 6) + leaf(30, 262, .7, -50) + fruit(134, 252, 38, "#8fbf57", "#3f7a35") + fruit(262, 244, 46, "#a5cc62", "#3f7a35") + fruit(344, 262, 28, "#ecc94b", "#c79a24") + leaf(196, 290, .8, -30)
+      + range(5, i => O(+(66 + Math.cos(i * 1.257) * 9).toFixed(1), +(272 + Math.sin(i * 1.257) * 9).toFixed(1), 7.5, 7.5, "#f6dc55")) + O(66, 272, 5, 5, "#d99a22"); },
+
+  tarthuth: () => { const club = (x, y, h, w, a) => `<g transform="translate(${x} ${y}) rotate(${a})">` + P(`M${-w * .5} 0C${-w * .55} ${-h * .22} ${-w * .5} ${-h * .3} ${-w * .5} ${-h * .4}H${w * .5}C${w * .5} ${-h * .3} ${w * .55} ${-h * .22} ${w * .5} 0Z`, "#c9836e") + [.08, .2, .31].map((t, i) => P(`M${(i % 2 ? .06 : -.5) * w} ${-h * t}l${w * .22} ${-h * .08}l${w * .22} ${h * .08}Z`, "#8f4a42")).join("")
+      + P(`M${-w * .5} ${-h * .36}C${-w * .74} ${-h * .6} ${-w * .56} ${-h} 0 ${-h}C${w * .56} ${-h} ${w * .74} ${-h * .6} ${w * .5} ${-h * .36}C${w * .3} ${-h * .31} ${-w * .3} ${-h * .31} ${-w * .5} ${-h * .36}Z`, "#8e1f33")
+      + range(44, i => { const r = Math.floor(i / 5), c = i % 5, t = .4 + r * .066, k = Math.sin(Math.min(1, (1.03 - t) * 2.6) * 1.57); return O(+((c - 2 + (r % 2) * .35) * w * .23 * k).toFixed(1), +(-h * t).toFixed(1), w * .07, w * .07, i % 3 ? "#c4445a" : "#e77f8c"); }) + `</g>`;
+    return shadow(204, 291, 150) + club(120, 284, 176, 50, -9) + club(292, 284, 150, 46, 10) + club(206, 286, 272, 62, 0) + P("M56 292C76 266 116 262 150 272C176 258 236 258 262 272C296 260 336 268 356 292Z", "#d9994e") + P("M56 292C120 280 280 280 356 292Z", "#c4853c") + L("M100 278l8 -4M180 274l10 -3M240 276l9 -3M310 278l8 -3", "#f0bd78", 3); },
+
+  thumam: () => shadow(204, 291, 100) + range(27, i => { const t = i - 13, x = 204 + t * 13, h = 214 - Math.abs(t) * 8 + (i * 5 % 4) * 10; return L(`M${204 + t * 2.6} 290Q${204 + t * 4.5} ${290 - h * .7} ${x} ${290 - h}`, ["#7f9c4a", "#99b45c", "#6b8a3e", "#b9b36a"][i % 4], 5.5); })
+    + range(9, i => { const t = i - 4, x = 204 + t * 37, y = 58 + Math.abs(t) * 17; return L(`M${204 + t * 6} 288Q${204 + t * 16} ${y + 96} ${x} ${y}`, "#b59b52", 4) + range(6, j => { const d = j % 2 ? 1 : -1, yy = y + j * 9; return L(`M${(x - t * j * 1.3).toFixed(1)} ${yy}l${d * 15} -10`, "#b59b52", 2.5) + O(+(x - t * j * 1.3 + d * 17).toFixed(1), yy - 12, 4.5, 6, "#e3c878"); }) + O(x, y - 6, 4.5, 7, "#e3c878"); })
+    + range(9, i => L(`M${168 + i * 9} 290q${(i - 4) * 5} -26 ${(i - 4) * 13} -48`, "#5d7a35", 6)),
+
+  seagrass: () => O(200, 284, 176, 16, "#d8c28e") + range(19, i => { const x = 48 + i * 17, h = 150 + (i * 37 % 5) * 24, w = i % 2 ? 16 : -16; return L(`M${x} 284C${x + w} ${284 - h * .33} ${x - w} ${284 - h * .66} ${x + w * 1.2} ${284 - h}`, ["#2f8f5b", "#46a96f", "#237548"][i % 3], 12) + L(`M${x} 280C${x + w} ${284 - h * .33} ${x - w} ${284 - h * .66} ${x + w * 1.2} ${290 - h}`, "#8fd6a4", 2, 'opacity=".6"'); })
+    + L("M36 288H364", "#a5895a", 5) + range(12, i => L(`M${52 + i * 27} 288q-4 8 -8 12M${52 + i * 27} 288q4 8 6 13`, "#a5895a", 2.5)),
+};
+
+/* ============ الخلفيات ============ */
+const palm = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${L("M0 0Q8-70 0-140", "#7d5433", 13)}${[[-88, -116, -52, -196], [88, -116, 52, -196], [-72, -158, -38, -204], [72, -158, 38, -204], [-52, -84, -48, -170], [52, -84, 48, -170]].map(([a, b, c, d], i) => P(`M0-144Q${c} ${d} ${a} ${b}Q${c * .8} ${d + 34} 0-134Z`, ["#3f8a52", "#357a48", "#4c9a5e"][i % 3])).join("")}</g>`;
+const weed = (x, h, c) => L(`M${x} 700q-14 -${h * .3} 0 -${h * .5}t0 -${h * .5}`, c, 9);
+const SCENES = {
+  land: `<defs>${grad("s1", "#7cc4e4", "#fbe3b8")}</defs><rect width="1200" height="700" fill="url(#s1)"/>` + O(960, 130, 58, 58, "#fff3c9") + P("M0 420C160 340 300 360 460 420C640 340 820 330 1200 430V700H0Z", "#efc182") + palm(130, 450, 1) + palm(1080, 440, .8) + palm(1140, 452, .6)
+    + P("M0 490C240 420 420 470 620 450C860 420 1000 470 1200 440V700H0Z", "#e3a85f") + P("M0 540C300 500 700 520 1200 500V700H0Z", "#d9994e"),
+  shore: `<defs>${grad("s2", "#8fd0ea", "#fde6da")}${grad("s3", "#5fb9c6", "#2e8ea3")}</defs><rect width="1200" height="700" fill="url(#s2)"/>` + O(250, 120, 50, 50, "#fff3c9")
+    + `<g fill="#8db4c4">` + P("M120 380V300H150V380ZM170 380V250L200 240V380ZM208 380V240L238 250V380ZM270 380Q282 310 268 245H316Q302 310 314 380ZM340 380V290C340 260 354 245 362 238V215H364V238C372 245 386 260 386 290V380ZM410 380Q404 320 412 262L440 254Q448 320 444 380ZM470 380V310H510V380ZM520 380V280H545V380ZM560 380V330H610V380Z", "#8db4c4") + `</g>`
+    + `<rect y="378" width="1200" height="322" fill="url(#s3)"/>` + L("M80 420h90M320 440h60M700 410h110M980 440h70M560 470h80M150 490h50M860 480h90", "#d9f1f3", 4, 'opacity=".7"')
+    + [[930, 392], [1010, 398], [1100, 390], [860, 396]].map(([x, y]) => O(x, y, 56, 26, "#4c9a5e") + O(x - 18, y - 12, 30, 18, "#5fae6f")).join("") + P("M0 560C260 510 640 540 1200 500V700H0Z", "#f0d7a5"),
+  sea: `<defs>${grad("s4", "#5fc6d8", "#0f5f86")}</defs><rect width="1200" height="700" fill="url(#s4)"/>` + P("M200 0L60 700H230L330 0ZM560 0L540 700H690L660 0ZM900 0L1010 700H1160L1000 0Z", "#fff", 'opacity=".1"')
+    + P("M0 600C240 550 480 600 700 570C900 545 1060 590 1200 560V700H0Z", "#d8c28e") + [[60, 150, "#2f8a63"], [84, 200, "#3f9e74"], [110, 130, "#2f8a63"], [1090, 170, "#3f9e74"], [1120, 220, "#2f8a63"], [1148, 150, "#3f9e74"], [250, 100, "#3f9e74"], [950, 110, "#2f8a63"]].map(a => weed(...a)).join("")
+    + L("M180 640V590M180 615L158 590M180 610L204 584", "#e8746a", 14) + L("M1030 640V596M1030 620L1008 598M1030 616L1052 590", "#f0a04b", 13) + [[320, 180, 9], [336, 140, 6], [326, 104, 4], [880, 220, 10], [896, 176, 6], [890, 130, 5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#fff" stroke-width="2.5" opacity=".7"/>`).join(""),
+};
+const sceneOf = a => ["flamingo", "crab", "gull", "cormorant", "mangrove"].includes(a.id) ? "shore" : a.group === "sea" || a.id === "seagrass" ? "sea" : "land";
+let copies = 0;                      // لكل نسخة من الرسمة معرّفات ألوان خاصة بها
+const unique = svg => { const n = ++copies; return svg.replace(/ id="(\w+)"/g, ` id="$1_${n}"`).replace(/url\(#(\w+)\)/g, `url(#$1_${n})`); };
+const usePhoto = a => a.photo && !a.broken;
+const picture = a => usePhoto(a) ? `<img class="photo" src="${a.photo}" data-id="${a.id}" alt="">` : ART[a.id] ? `<svg viewBox="0 -44 400 344" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${unique(ART[a.id]())}</svg>` : "";
+
+// إن لم توجد الصورة أو تعطلت يظهر الرسم بدلًا منها
+addEventListener("error", e => {
+  const a = e.target.dataset && ANIMALS.find(o => o.id === e.target.dataset.id);
+  if (a) { a.broken = true; e.target.outerHTML = picture(a); }
+}, true);
+
+/* ============ الصوت (مولّد بالكود) ============ */
+let audio = null, muted = store.get("muted") === "1";
+function notes(list, type = "triangle", vol = .5) {
+  if (muted) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = audio || new AC();
+  if (audio.state !== "running") audio.resume().catch(() => {});
+  list.forEach(([f, start, dur]) => {
+    const at = audio.currentTime + start, o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(vol * SETTINGS.volume, at); g.gain.exponentialRampToValueAtTime(.001, at + dur);
+    o.connect(g); g.connect(audio.destination); o.start(at); o.stop(at + dur);
+  });
+}
+const sfx = {
+  good: () => notes([[523, 0, .2], [659, .09, .2], [784, .18, .35]]),
+  bad:  () => notes([[262, 0, .18], [220, .14, .3]], "sine", .6),
+  end:  () => notes([[523, 0, .2], [659, .14, .2], [784, .28, .2], [1047, .42, .6]]),
+};
+function setMuted(m) {
+  muted = m; store.set("muted", m ? "1" : "0");
+  $("muteBtn").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path stroke="none" d="M3 9v6h4l5 4V5L7 9z"/><path fill="none" stroke-width="2" stroke-linecap="round" d="${m ? "m16 9.5 5 5m0-5-5 5" : "M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"}"/></svg>`;
+  $("muteBtn").setAttribute("aria-label", m ? "تشغيل الصوت" : "كتم الصوت"); $("muteBtn").title = m ? "تشغيل الصوت" : "كتم الصوت";
+}
+
+/* ============ اللعبة ============ */
+let level = 0, round = [], at = 0, tries = 0, done = false, results = [];
+const lastChoices = {};                // آخر خيارات ظهرت لكل كائن
+function show(a, animate = true) {
+  $("scene").innerHTML = SCENES[sceneOf(a)];
+  const p = $("picture");
+  p.innerHTML = picture(a);
+  p.className = ""; void p.offsetWidth; if (animate) p.className = "enter";
+}
+const LEVELS = SETTINGS.levels, LV = () => LEVELS[level];
+const isOpen = i => SETTINGS.allOpen || i <= (Number(store.get("unlocked")) || 0) || Number(store.get("best." + (i - 1))) >= needed();
+const levelInfo = l => l.classify ? "صنّف الكائن" : l.choices ? ({ 2: "خياران", 3: "ثلاثة خيارات", 4: "أربعة خيارات" }[l.choices] || l.choices + " خيارات") : "بدون خيارات: اكتب الاسم";
+
+/* توحيد الكتابة: تُهمل الهمزات والتشكيل و«ال» التعريف والفرق بين ة و ه */
+const plain = t => t.replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ء/g, "").replace(/ذ/g, "د").replace(/ظ/g, "ض")
+  .replace(/[^\u0621-\u064A ]/g, " ").trim().split(/\s+/).map(w => w.length > 3 ? w.replace(/^ال/, "") : w).join("");
+function distance(a, b) {              // عدد الحروف المختلفة بين كلمتين
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); row = next; }
+  return row[b.length];
+}
+const namesOf = a => [a.name, ...a.name.split(/[()]/), ...(a.also || [])].map(plain).filter(Boolean);
+function isRight(text, a) {            // يُقبل خطأ إملائي في حرف واحد إذا كان الاسم خمسة أحرف أو أكثر
+  const t = plain(text);
+  if (namesOf(a).includes(t)) return true;
+  const others = [...ANIMALS.filter(o => o !== a).flatMap(namesOf), ...Object.values(EXTRA_NAMES).flat().map(plain)];
+  return !others.includes(t) && namesOf(a).some(n => n.length >= 5 && distance(n, t) <= 1);
+}
+function hint(a) {
+  const word = a.name.trim().split(" ")[0];
+  return `تلميح: تبدأ الكلمة الأولى بـ «${word.slice(0, /^ال/.test(word) ? 3 : 1)}» وعدد حروفها ${word.length}.`;
+}
+const answerOf = a => LV().classify ? TYPES[a.type] : a.name;
+function typeChoices(a) {              // التصنيف الصحيح + تصنيفات أخرى، ومع كائنات البحر يظهر خيار «الأسماك» و«الثدييات» دائمًا
+  const wrong = shuffle(Object.keys(TYPES).filter(t => t !== a.type));
+  if (a.group === "sea") wrong.sort((x, y) => ["fish", "mammal"].includes(y) - ["fish", "mammal"].includes(x));
+  return shuffle([a.type, ...wrong.slice(0, Math.max(1, LV().choices - 1))]).map(t => TYPES[t]);
+}
+function makeChoices(a) {
+  if (LV().classify) return typeChoices(a);              // الاسم الصحيح + اسمان من البيئة نفسها
+  const others = [...ANIMALS.filter(o => o.group === a.group).map(o => o.name), ...(EXTRA_NAMES[a.group] || [])].filter(n => n !== a.name);
+  let list, tries = 0;                 // ترتيب أو أسماء مختلفة عن آخر مرة ظهر فيها هذا الكائن
+  do list = shuffle([a.name, ...shuffle([...new Set(others)]).slice(0, Math.max(1, LV().choices - 1))]);
+  while (list.join() === lastChoices[a.id] && ++tries < 20);
+  lastChoices[a.id] = list.join();
+  return list;
+}
+function showLevels() {
+  $("panel").hidden = $("stars").hidden = $("progress").hidden = $("stage").hidden = $("homeBtn").hidden = $("overScreen").hidden = true;
+  $("cards").hidden = $("moves").hidden = true; deal++;
+  const top = Number(store.get("cards.best." + SETTINGS.cardPairs));
+  $("cardsBest").textContent = "اجمع الصورة مع الاسم" + (top ? `، أقل عدد محاولات: ${top}` : "");
+  $("startScreen").hidden = false;
+  $("scene").innerHTML = SCENES.land;
+  $("levels").innerHTML = "";
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement("button"), t = document.createElement("b"), d = document.createElement("span"), e = document.createElement("span");
+    const best = Number(store.get("best." + i)) || 0;
+    b.type = "button"; b.disabled = !isOpen(i);
+    t.textContent = l.name; d.textContent = levelInfo(l);
+    e.textContent = b.disabled ? `مغلق: اجمع ${needed()} نجوم أولًا` : best ? `أفضل نتيجة: ${best}` : "";
+    b.append(t, d, e); b.onclick = () => { level = i; startGame(); };
+    $("levels").append(b);
+  });
+}
+const needed = () => Math.min(SETTINGS.pass, SETTINGS.questions, ANIMALS.length);
+function startGame() {
+  const before = round, count = Math.max(1, SETTINGS.questions);
+  let n = 0;                           // ترتيب عشوائي جديد لا يبدأ بالكائن الذي بدأت به الجولة السابقة
+  do round = shuffle(LV().classify ? ANIMALS.filter(a => TYPES[a.type]) : ANIMALS).slice(0, count);
+  while (before.length && round[0] === before[0] && ++n < 20);
+  at = 0; results = [];
+  $("startScreen").hidden = $("overScreen").hidden = $("cards").hidden = $("moves").hidden = true; deal++;
+  $("panel").hidden = $("stars").hidden = $("progress").hidden = $("stage").hidden = $("homeBtn").hidden = false;
+  ask();
+}
+function drawProgress() {
+  $("score").textContent = results.filter(Boolean).length;
+  $("progress").innerHTML = round.map((_, i) => `<i class="${i < results.length ? (results[i] ? "ok" : "no") : i === at ? "now" : ""}"></i>`).join("");
+  $("progress").setAttribute("aria-label", `السؤال ${Math.min(at + 1, round.length)} من ${round.length}`);
+}
+function ask() {
+  const a = round[at];
+  tries = 0; done = false;
+  show(a); drawProgress();
+  if (LV().classify) message("", "إلى أي مجموعة ينتمي هذا الكائن؟", `${LV().name}: ${a.name}`);
+  else message("", "ما اسم هذا الكائن؟", `${LV().name}: ${levelInfo(LV())}`);
+  $("nextBtn").hidden = true;
+  $("choices").innerHTML = "";
+  $("choices").hidden = !LV().choices; $("typing").hidden = !!LV().choices;
+  if (!LV().choices) {
+    $("answer").value = "";
+    if (!matchMedia("(pointer: coarse)").matches) $("answer").focus({ preventScroll: true });
+    return;
+  }
+  $("choices").dataset.n = LV().choices;
+  makeChoices(a).forEach((name, i) => {
+    const b = document.createElement("button"), mark = document.createElement("span");
+    b.type = "button"; mark.className = "mark"; mark.textContent = i + 1;
+    b.append(mark, name); b.dataset.name = name; b.onclick = () => choose(b);
+    $("choices").append(b);
+  });
+}
+function markButton(b, ok) { b.classList.add(ok ? "ok" : "no"); b.disabled = true; b.firstChild.textContent = ok ? "✓" : "✗"; }
+function message(kind, title, text) {
+  const s = $("say"), b = document.createElement("b"), small = document.createElement("small");
+  b.textContent = title; small.textContent = text;
+  s.className = kind; s.replaceChildren(b, small);
+}
+function choose(b) {
+  if (done || b.disabled) return;
+  const a = round[at], right = answerOf(a), ok = b.dataset.name === right;
+  tries++;
+  markButton(b, ok);
+  if (!ok && tries < LV().tries) { sfx.bad(); return message("bad", "ليس هذا", LV().classify ? a.group === "plant" ? "فكّر: هل يتحرك من مكانه؟ وهل له جذور؟" : "فكّر: هل له شعر أم ريش أم حراشف؟ وهل له عظام؟" : "انظر إلى الصورة جيدًا وحاول مرة أخرى."); }
+  for (const o of $("choices").children) { if (!o.disabled && o.dataset.name === right) markButton(o, true); o.disabled = true; }
+  settle(ok);
+}
+function typed(e) {                    // المستوى بدون خيارات
+  e.preventDefault();
+  const text = $("answer").value, a = round[at];
+  if (done) return;
+  if (!plain(text)) return message("", "ما اسم هذا الكائن؟", "اكتب الاسم بالعربية ثم اضغط «تحقق».");
+  const ok = isRight(text, a);
+  tries++;
+  if (!ok && tries < LV().tries) { sfx.bad(); $("answer").select(); return message("bad", "ليس هذا", hint(a)); }
+  settle(ok);
+}
+function settle(ok) {                  // انتهى السؤال: النتيجة ثم المعلومة
+  const a = round[at], title = LV().classify ? `${a.name} من ${TYPES[a.type]}` : a.name;
+  done = true;
+  results.push(ok && tries === 1);
+  $("typing").hidden = true;
+  if (ok) { sfx.good(); const p = $("picture"); p.className = ""; void p.offsetWidth; p.className = "cheer"; } else sfx.bad();
+  message(ok ? "good" : "bad", ok ? (tries === 1 ? "أحسنت! " : "صحيح! ") + title : "الإجابة: " + title, LV().classify ? a.why || a.fact : a.fact);
+  drawProgress();
+  $("nextBtn").textContent = at + 1 < round.length ? "التالي" : "النتيجة";
+  $("nextBtn").hidden = false; $("nextBtn").focus({ preventScroll: true });
+}
+function next() {
+  if (!done) return;
+  at++;
+  at < round.length ? ask() : finish();
+}
+function finish() {
+  const n = results.filter(Boolean).length, all = round.length, key = "best." + level;
+  const passed = n >= Math.min(needed(), all), more = level + 1 < LEVELS.length;
+  if (n > (Number(store.get(key)) || 0)) store.set(key, n);
+  if (passed && more && level + 1 > (Number(store.get("unlocked")) || 0)) store.set("unlocked", level + 1);
+  $("overTitle").textContent = passed && !more ? "أنهيت كل المستويات!" : n === all ? "ممتاز! عرفتها كلها" : passed ? "أحسنت!" : "بداية جيدة";
+  $("overInfo").textContent = `${LV().name}: عرفت ${n} من ${all} من المحاولة الأولى.` + (!more ? "" : passed ? ` فُتح لك ${LEVELS[level + 1].name}.` : ` اجمع ${needed()} نجوم لفتح ${LEVELS[level + 1].name}.`);
+  $("upBtn").hidden = !(more && (passed || isOpen(level + 1)));
+  $("review").innerHTML = round.map((a, i) => `<li class="${results[i] ? "" : "no"}"><div>${picture(a)}</div>${a.name}<span>${LV().classify ? (results[i] ? "✓ " : "") + TYPES[a.type] : results[i] ? "✓ عرفته" : "راجعه"}</span></li>`).join("");
+  $("panel").hidden = $("stars").hidden = $("progress").hidden = $("stage").hidden = $("homeBtn").hidden = true;
+  $("overScreen").hidden = false; $("overScreen").scrollTop = 0;
+  sfx.end();
+}
+/* ============ لعبة الكروت: اجمع الصورة مع الاسم فينتقلان تحت التصنيف ============ */
+let deal = 0, open = [], busy = false, moves = 0, left = 0;
+const later = (ms, fn) => { const d = deal; setTimeout(() => { if (d === deal) fn(); }, ms); };   // يُلغى إذا خرج اللاعب
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function pickCards(n) {                // نختار من أربعة تصنيفات مختلفة على الأقل ثم نكمل عشوائيًا
+  const all = shuffle(ANIMALS.filter(a => TYPES[a.type]));
+  const types = shuffle([...new Set(all.map(a => a.type))]).slice(0, Math.min(4, n));
+  const first = types.map(t => all.find(a => a.type === t));
+  return [...first, ...all.filter(a => !first.includes(a))].slice(0, n);
+}
+function setMoves(n) { moves = n; $("moves").textContent = `المحاولات: ${n}`; }
+function startCards() {
+  deal++; open = []; busy = true; setMoves(0);
+  $("startScreen").hidden = $("panel").hidden = $("stage").hidden = $("stars").hidden = $("progress").hidden = $("pair").hidden = true;
+  $("cards").hidden = $("homeBtn").hidden = $("moves").hidden = false;
+  $("scene").innerHTML = SCENES.land;
+  const picked = pickCards(Math.min(10, Math.max(2, SETTINGS.cardPairs)));
+  left = picked.length;
+  $("board").innerHTML = ""; $("board").style.setProperty("--cols", left > 8 ? 5 : left > 2 ? 4 : 2);
+  shuffle(picked.flatMap(a => [{ a, pic: true }, { a, pic: false }])).forEach((c, i) => {
+    const b = document.createElement("button"), front = document.createElement("span");
+    b.type = "button"; b.className = "card"; b.dataset.id = c.a.id; b.dataset.n = i + 1;
+    b.dataset.label = (c.pic ? "صورة " : "اسم ") + c.a.name;
+    b.innerHTML = `<span class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11c3 0 6 3.5 6 6.5 0 2-1.5 3-3 3-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-1-3-3C6 14.5 9 11 12 11zM5 8.2c1.300 0 2.2 1.300 2.2 2.8S6.300 13.6 5 13.6 2.8 12.5 2.8 11 3.700 8.2 5 8.2zm14 0c1.300 0 2.2 1.300 2.2 2.8s-.9 2.6-2.2 2.6-2.2-1.100-2.2-2.6.9-2.8 2.2-2.8zM9.300 3.5c1.300 0 2.2 1.400 2.2 3s-.9 2.8-2.2 2.8S7.100 8.100 7.100 6.5s.9-3 2.2-3zm5.400 0c1.300 0 2.2 1.400 2.2 3s-.9 2.8-2.2 2.8-2.2-1.2-2.2-2.8.9-3 2.2-3z"/></svg></span>`;
+    front.className = "front" + (c.pic ? " pic" : "");
+    if (c.pic) front.innerHTML = picture(c.a); else front.textContent = c.a.name;
+    b.append(front); b.onclick = () => flip(b);
+    $("board").append(b); face(b, false);
+  });
+  $("shelves").innerHTML = `<p id="cardsSay" aria-live="polite"></p>` + Object.keys(TYPES).filter(t => picked.some(a => a.type === t)).map(t => `<section class="shelf" data-type="${t}"><h3>${TYPES[t]}</h3><div></div></section>`).join("");
+  $("cardsSay").textContent = "اقلب كرتين: صورة الكائن واسمه. إذا تطابقا انتقلا تحت تصنيفهما.";
+  const all = [...$("board").children];
+  if (SETTINGS.cardPeek > 0) { all.forEach(b => face(b, true)); later(SETTINGS.cardPeek * 1000, () => { all.forEach(b => face(b, false)); busy = false; }); }
+  else busy = false;
+}
+function face(b, up) { b.classList.toggle("up", up); b.setAttribute("aria-label", up ? b.dataset.label : `كرت ${b.dataset.n} مقلوب`); }
+function flip(b) {
+  if (busy || b.classList.contains("up")) return;
+  face(b, true); open.push(b);
+  if (open.length < 2) return;
+  const [x, y] = open, a = ANIMALS.find(o => o.id === b.dataset.id);
+  open = []; busy = true; setMoves(moves + 1);
+  if (x.dataset.id === y.dataset.id) later(450, () => collect(a, x, y));
+  else later(1000, () => { face(x, false); face(y, false); busy = false; });
+}
+function collect(a, x, y) {            // يظهر الاسم والصورة معًا ثم ينتقلان إلى خانة التصنيف
+  const pair = $("pair"), shelf = document.querySelector(`.shelf[data-type="${a.type}"]`), item = document.createElement("div");
+  const area = $("cards").getBoundingClientRect(), from = $("board").getBoundingClientRect();
+  sfx.good();
+  [x, y].forEach(c => { c.classList.add("gone"); c.disabled = true; });
+  pair.innerHTML = `<i>${picture(a)}</i>${a.name}<small>${TYPES[a.type]}</small>`;
+  pair.hidden = false;
+  pair.style.left = from.left - area.left + (from.width - pair.offsetWidth) / 2 + "px"; pair.style.top = from.top - area.top + (from.height - pair.offsetHeight) / 2 + "px";
+  item.className = "kept wait"; item.innerHTML = `<i>${picture(a)}</i>${a.name}`;
+  shelf.lastElementChild.append(item);
+  shelf.scrollIntoView({ block: "nearest" });
+  $("cardsSay").textContent = `أحسنت! ${a.name} من ${TYPES[a.type]}.`;
+  const settleCard = () => { pair.hidden = true; item.classList.remove("wait"); busy = false; if (--left === 0) endCards(); };
+  later(1000, () => {
+    if (calm.matches) return settleCard();
+    const p = pair.getBoundingClientRect(), t = item.getBoundingClientRect();
+    pair.animate([{ transform: "none" }, { transform: `translate(${t.left + t.width / 2 - p.left - p.width / 2}px, ${t.top + t.height / 2 - p.top - p.height / 2}px) scale(${t.width / p.width})` }], { duration: 480, easing: "ease-in-out", fill: "forwards" });
+    later(480, () => { pair.getAnimations().forEach(n => n.cancel()); settleCard(); });
+  });
+}
+function endCards() {
+  const key = "cards.best." + SETTINGS.cardPairs, best = Number(store.get(key)) || 0;
+  if (!best || moves < best) store.set(key, moves);
+  $("cardsSay").textContent = "كل الكائنات الآن تحت تصنيفها الصحيح.";
+  $("board").innerHTML = `<div id="cardsEnd"><h2>أحسنت!</h2><p>جمعت كل الكروت. عدد المحاولات: ${moves}${best && best <= moves ? `، وأقل عدد سابق: ${best}` : ""}</p><button class="main-btn" type="button">العب مرة أخرى</button> <button class="second-btn" type="button">القائمة</button></div>`;
+  const [again, menu] = $("board").querySelectorAll("button");
+  again.onclick = startCards; menu.onclick = showLevels; again.focus({ preventScroll: true });
+  sfx.end();
+}
+$("cardsBtn").onclick = startCards;
+$("againBtn").onclick = startGame;
+$("upBtn").onclick = () => { level++; startGame(); };
+$("levelsBtn").onclick = $("homeBtn").onclick = showLevels;
+$("typing").onsubmit = typed;
+$("skipBtn").onclick = () => { if (!done) { tries = 9; settle(false); } };
+$("nextBtn").onclick = next;
+$("muteBtn").onclick = () => setMuted(!muted);
+addEventListener("keydown", e => {     // لوحة المفاتيح: الأرقام 1 إلى 4 للاختيار
+  const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  if (n && !e.repeat && !$("panel").hidden) { const b = $("choices").children[n[1] - 1]; if (b) choose(b); }
+});
+
+{
+  const link = $("platform");
+  link.children[0].textContent = SETTINGS.platform;
+  link.children[1].textContent = SETTINGS.department;
+  link.hidden = !SETTINGS.platform && !SETTINGS.department;
+  if (SETTINGS.platformLink) { link.href = SETTINGS.platformLink; link.target = "_blank"; link.rel = "noopener"; }
+}
+if (SETTINGS.logo) {                   // يظهر الشريط فقط إذا وُجد ملف الشعار
+  $("logo").onload = () => { $("brand").hidden = false; document.body.classList.add("branded"); };
+  $("logo").alt = SETTINGS.logoName;
+  $("logo").src = SETTINGS.logo;
+}
+setMuted(muted);
+$("parade").innerHTML = ["camel", "falcon", "oryx"].map(id => picture(ANIMALS.find(a => a.id === id) || ANIMALS[0])).join("");
+showLevels();
+</script>
+</body>
+</html>
